@@ -31,7 +31,7 @@ input,select{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-rad
 <header><div><h1>NMTĐ Đakđrinh</h1><div class="sub" id="upd"></div></div><div style="display:flex;gap:6px"><button id="rf">Làm mới</button><button id="lgo">Đăng xuất</button></div></header>
 <nav id="nav"></nav><main id="app"></main>
 <script>
-const API='https://script.google.com/macros/s/AKfycbxWYVD-qKr9EmjxU8666LkQhdQ3dJGJU_B_4Iq1qyGFTZBrUsUkzn74v6uUeuNhuEC9kA/exec';
+const API='https://script.google.com/macros/s/AKfycbxVAr0-FEITaZVaAe5tohuAw-5hfxx-7ATUGiWXoUgOJ4egkwft8htMGwwR9dLVbfrbUg/exec';
 const $=s=>document.querySelector(s),N=x=>x===''||x==null?0:Number(String(x).replace(',','.'))||0,F=(n,d=0)=>Number(n).toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d}),sum=a=>a.reduce((x,y)=>x+y,0);
 const D=s=>String(s).slice(8,10)+'/'+String(s).slice(5,7)+'/'+String(s).slice(0,4),DM=s=>String(s).slice(8,10)+'/'+String(s).slice(5,7),T=s=>D(s)+' '+String(s).slice(11,16),P=s=>new Date(String(s).replace(' ','T'));
 let DATA=null,ROLE='',done={},timer=null;
