@@ -18,6 +18,7 @@ header{min-height:150px;padding:16px;display:flex;flex-wrap:wrap;justify-content
 nav{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;position:sticky;top:env(safe-area-inset-top,0px);background:var(--bg);z-index:5}
 button{font:inherit;cursor:pointer}nav button,.hb button{flex:none;border:1px solid var(--bd);background:var(--cd);color:var(--tx);border-radius:18px;padding:6px 13px;font-size:14px}
 header .hb button{background:rgba(255,255,255,.92);border-color:transparent;color:#1c2430}
+nav button:first-child{margin-left:auto}nav button:last-child{margin-right:auto}
 nav button.on{background:var(--ac);border-color:var(--ac);color:#fff}
 main{padding:4px 16px 28px;max-width:1100px;margin:auto}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:8px 0}
@@ -32,9 +33,10 @@ input,select{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-rad
 .s{display:none}.s.on{display:block}svg text{fill:var(--tx);font-size:12px}
 .lo{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
 .lo div{background:var(--cd);border:1px solid var(--bd);border-radius:14px;padding:20px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px}
+.pwb{position:relative;display:block}.pwb input{width:100%;padding-right:46px}.lo .eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:38px;height:38px;padding:0;background:none;color:var(--mu);display:flex;align-items:center;justify-content:center}
 .lo button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px}#msg{color:var(--o);font-size:13px;min-height:18px}
 </style></head><body>
-<div class="lo" id="lo"><div><span class="logo" style="align-self:center;width:72px;height:74px"></span><b style="font-size:16px;text-align:center">CÔNG TY CỔ PHẦN THUỶ ĐIỆN ĐAKĐRINH</b><span class="sub">Vui lòng nhập mật khẩu</span><input id="pw" type="password" placeholder="Mật khẩu" autocomplete="current-password"><button id="ok">Xem số liệu</button><span id="msg"></span></div></div>
+<div class="lo" id="lo"><div><span class="logo" style="align-self:center;width:72px;height:74px"></span><b style="font-size:16px;text-align:center">CÔNG TY CỔ PHẦN THUỶ ĐIỆN ĐAKĐRINH</b><span class="sub">Vui lòng nhập mật khẩu</span><span class="pwb"><input id="pw" type="password" placeholder="Mật khẩu" autocomplete="current-password"><button type="button" class="eye" id="eye" aria-label="Hiện mật khẩu"></button></span><button id="ok">Xem số liệu</button><span id="msg"></span></div></div>
 <header><div class="hdi"><span class="logo" role="img" aria-label="PetroVietnam Power - DHC"></span><div><div class="t1">CÔNG TY CỔ PHẦN THUỶ ĐIỆN ĐAKĐRINH</div><div class="t2">PHÂN XƯỞNG VẬN HÀNH - SỬA CHỮA</div><div id="upd"></div></div></div><div class="hb"><button id="rf">Làm mới</button><button id="lgo">Đăng xuất</button></div></header>
 <nav id="nav"></nav><main id="app"></main>
 <script>
@@ -69,8 +71,11 @@ function show(){const ok=Object.keys(views).filter(k=>views[k][1].includes(ROLE)
 function start(){$('#lo').style.display='none';const ok=Object.keys(views).filter(k=>views[k][1].includes(ROLE));$('#nav').innerHTML=ok.map(k=>`<button data-k="${k}">${views[k][0]}</button>`).join('');$('#app').innerHTML=ok.map(k=>`<section class="s" id="s-${k}"></section>`).join('');done={};const a=R('ThuyVan');$('#upd').textContent='Cập nhật: '+(a.length?T(last(a)[0]):DATA.updated);show()}
 async function go(pw,auto){if(!auto)$('#msg').textContent='Đang tải...';try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pw})}),j=await r.json();if(j.error)throw new Error(j.error=='server'?'server: '+j.detail:j.error);DATA=j;ROLE=j.role;try{sessionStorage.setItem('pw',pw)}catch(e){}Object.values(Chart.instances).forEach(c=>c.destroy());start();if(!timer)timer=setInterval(()=>go(pw,true),600000)}catch(e){if(auto)return;try{sessionStorage.removeItem('pw')}catch(x){}$('#lo').style.display='flex';$('#msg').textContent=e.message=='wrong'?'Sai mật khẩu':e.message=='locked'?'Nhập sai quá nhiều lần, thử lại sau 10 phút':e.message.startsWith('server')?'Lỗi từ Google Sheet: '+e.message.slice(8):'Không kết nối được, thử lại sau'}}
 $('#nav').onclick=e=>{if(e.target.dataset.k)location.hash=e.target.dataset.k};addEventListener('hashchange',()=>DATA&&show());
+const SV='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">',EYE=SV+'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',EYE_OFF=SV+'<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
+function setPw(s){$('#pw').type=s?'text':'password';$('#eye').innerHTML=s?EYE_OFF:EYE;$('#eye').setAttribute('aria-label',s?'Ẩn mật khẩu':'Hiện mật khẩu')}
+$('#eye').onclick=()=>setPw($('#pw').type=='password');setPw(false);
 $('#ok').onclick=()=>go($('#pw').value);$('#pw').onkeydown=e=>{if(e.key=='Enter')go($('#pw').value)};
 $('#rf').onclick=()=>{let p='';try{p=sessionStorage.getItem('pw')||''}catch(e){}if(p)go(p);else $('#lo').style.display='flex'};
-$('#lgo').onclick=()=>{try{sessionStorage.removeItem('pw')}catch(e){}clearInterval(timer);timer=null;DATA=null;ROLE='';done={};Object.values(Chart.instances).forEach(c=>c.destroy());$('#app').innerHTML='';$('#nav').innerHTML='';$('#upd').textContent='';$('#pw').value='';$('#msg').textContent='';$('#lo').style.display='flex'};
+$('#lgo').onclick=()=>{try{sessionStorage.removeItem('pw')}catch(e){}clearInterval(timer);timer=null;DATA=null;ROLE='';done={};Object.values(Chart.instances).forEach(c=>c.destroy());$('#app').innerHTML='';$('#nav').innerHTML='';$('#upd').textContent='';$('#pw').value='';setPw(false);$('#msg').textContent='';$('#lo').style.display='flex'};
 try{const p=sessionStorage.getItem('pw');if(p)go(p)}catch(e){}
 </script></body></html>
