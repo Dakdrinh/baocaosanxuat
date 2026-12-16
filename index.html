@@ -100,7 +100,8 @@ try{const p=sessionStorage.getItem('pw');if(p)go(p)}catch(e){}
 .nk-org{text-align:center;font-size:12pt}
 .nk-page h1{text-align:center;font-size:16pt;font-weight:700;margin:10pt 0 4pt}
 .nk-page h2{font-size:13pt;font-weight:700;margin:6pt 0}
-.nk-staff{display:grid;grid-template-columns:1fr 1fr;gap:0 8px;margin:14pt 0 10pt}
+.nk-staff{display:grid;grid-template-columns:minmax(0,50%) max-content;gap:0 8px;margin:14pt 0 10pt}
+.nk-staff>div:last-child{white-space:nowrap}
 .nk-page table{width:100%;border-collapse:collapse;font-size:13pt;margin:0}
 .nk-page th,.nk-page td,.nk-page th:first-child,.nk-page td:first-child{padding:2px 5px;border:1px solid #000;color:#000;background:none;font-weight:400;text-align:left;white-space:normal;min-width:0;vertical-align:middle;position:static;box-shadow:none}
 .nk-page th{font-weight:700;text-align:center}
@@ -108,7 +109,8 @@ try{const p=sessionStorage.getItem('pw');if(p)go(p)}catch(e){}
 .nk-ev td,.nk-ev td:first-child{border-top:0;border-bottom:0;vertical-align:top}
 .nk-ev td:first-child{text-align:center;width:24mm}
 .nk-eq td:not(:first-child){text-align:center}
-.nk-eq td:first-child{width:46mm}
+.nk-eq{table-layout:fixed}
+.nk-eq th:first-child{width:44mm;text-align:center}
 .nk-sign{display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:14pt}.nk-sign b,.nk-sign span{display:block;text-align:center}.nk-sign span{margin:6pt 0}
 .nk-nw{white-space:nowrap}
 .nk-empty{font-style:italic}
@@ -140,7 +142,7 @@ function html(){return `<div class="nk-bar card"><div class="nk-row"><div class=
 function grp(a){const out=[],map={};a.forEach(x=>{const s=String(x).trim(),m=/^(.+?)-(B\d+)$/i.exec(s);if(m){if(!map[m[1]]){map[m[1]]={k:m[1],l:[]};out.push(map[m[1]])}map[m[1]].l.push(m[2])}else out.push(s)});return out.map(o=>typeof o==='string'?o:o.l.length>1?o.k+'-('+o.l.join(', ')+')':o.k+'-'+o.l[0])}
 function lines(t){return String(t==null?'':t).split('\n').map(l=>esc(l).replace(/^(Nhận ca|Giao ca|Trong ca)/,'<b>$1</b>')).join('<br>')}
 function evHtml(N){const a=(Array.isArray(N)?N:[]).filter(r=>r&&(r.g||r.t)),rows=[];let add=false;a.forEach((r,i)=>{rows.push(r);if(!add&&/^\s*Nhận ca/i.test(r.t||'')){add=true;const nx=a[i+1];if(nx&&!/^\s*Giao ca/i.test(nx.t||''))rows.push({g:'',t:'Trong ca'})}});if(!rows.length)rows.push({g:'',t:''});return `<table class="nk-ev"><thead><tr><th>Thời gian</th><th>Nội dung và các biện pháp xử lý trong ca</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.g)}</td><td>${lines(r.t)}</td></tr>`).join('')}</tbody></table>`}
-function eqHtml(M,v){M=M||{};v=v||{};const rows=[];equipment.forEach(([id,name])=>{if(id==='cvc'){const t=[1,2,3,4].filter(i=>v['cvc'+i]!=null&&v['cvc'+i]!=='').map(i=>`CVC${i}: ${esc(v['cvc'+i])} m`);if(t.length)rows.push(`<tr><td>${name}</td><td colspan="3">${t.join(' · ')}</td></tr>`);return}if(id==='cnn'){if(v.cnn)rows.push(`<tr><td>${name}</td><td colspan="3">Độ mở: ${esc(v.cnn)} m</td></tr>`);return}const c=['a','b','c'].map(k=>{const a=Array.isArray(M['d_'+id+k])?M['d_'+id+k].filter(Boolean):[];return a.length?nw(pumps.includes(id)?grp(a):a):''});if(c.some(Boolean))rows.push(`<tr><td>${name}</td><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td></tr>`)});return rows.length?`<table class="nk-eq"><thead><tr><th>Thiết bị</th><th>Làm việc</th><th>Dự phòng</th><th>Sửa chữa</th></tr></thead><tbody>${rows.join('')}</tbody></table>`:'<div class="nk-empty">Không có thông tin phương thức vận hành.</div>'}
+function eqHtml(M,v){M=M||{};v=v||{};const rows=[];equipment.forEach(([id,name])=>{if(id==='cvc'){const t=[1,2,3,4].filter(i=>v['cvc'+i]!=null&&v['cvc'+i]!=='').map(i=>`CVC${i}: ${esc(v['cvc'+i])} m`);if(t.length)rows.push(`<tr><td>${nws(name)}</td><td colspan="3">${t.join(' · ')}</td></tr>`);return}if(id==='cnn'){if(v.cnn)rows.push(`<tr><td>${nws(name)}</td><td colspan="3">Độ mở: ${esc(v.cnn)} m</td></tr>`);return}const c=['a','b','c'].map(k=>{const a=Array.isArray(M['d_'+id+k])?M['d_'+id+k].filter(Boolean):[];return a.length?nw(pumps.includes(id)?grp(a):a):''});if(c.some(Boolean))rows.push(`<tr><td>${nws(name)}</td><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td></tr>`)});return rows.length?`<table class="nk-eq"><thead><tr><th>Thiết bị</th><th>Làm việc</th><th>Dự phòng</th><th>Sửa chữa</th></tr></thead><tbody>${rows.join('')}</tbody></table>`:'<div class="nk-empty">Không có thông tin phương thức vận hành.</div>'}
 function ground(M){const out=[];Object.keys(M||{}).forEach(k=>{if(/tiep|(^|_)td(_|$)/i.test(k)&&Array.isArray(M[k]))out.push(...M[k].filter(Boolean))});return out}
 function book(o,h){const P=o.P||{},v=o.v||{},M=o.M||{},gd=ground(M);
 const who=people.map(([k,n])=>{const a=Array.isArray(P[k])?P[k].filter(Boolean):[];return `<div>${n}: ${nw(a)}</div>`}).join('');
