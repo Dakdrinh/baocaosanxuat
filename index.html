@@ -82,7 +82,17 @@ try{const p=sessionStorage.getItem('pw');if(p)go(p)}catch(e){}
 .nk-bar{display:flex;flex-direction:column;gap:8px;margin:8px 0}.nk-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.nk-row label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--mu)}
 .nk-bar button,.nk-file{border:1px solid var(--bd);background:var(--cd);color:var(--tx);border-radius:8px;padding:7px 12px;font-size:14px;cursor:pointer}
 .nk-bar button.on{background:var(--ac);border-color:var(--ac);color:#fff}.nk-bar button:disabled{opacity:.4;cursor:default}.nk-file input{display:none}
-.nk-ca{display:flex;gap:6px}
+.nk-cal{position:relative}
+.nk-pop{position:absolute;z-index:6;top:calc(100% + 6px);left:0;width:290px;background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:10px;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+.nk-pop[hidden]{display:none}
+.nk-ch{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.nk-cg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+.nk-cg i{font-style:normal;font-size:12px;color:var(--mu);padding:3px 0}
+.nk-bar .nk-ch button{padding:4px 12px;font-size:18px;line-height:1}
+.nk-bar .nk-cg button{padding:7px 0;border-color:transparent;background:none;font-weight:400;color:var(--mu)}
+.nk-bar .nk-cg button:not(:disabled){font-weight:700;color:var(--tx);border-color:var(--bd);background:var(--bg)}
+.nk-bar .nk-cg button:disabled{opacity:.35}
+.nk-bar .nk-cg button.on{background:var(--ac);border-color:var(--ac);color:#fff}
 #nk-book{display:flex;flex-direction:column;align-items:center;gap:14px;margin:10px 0}
 .nk-sheet{box-shadow:0 1px 8px rgba(0,0,0,.3);max-width:100%}
 .nk-page{width:210mm;min-height:297mm;background:#fff;color:#000;font-family:"Times New Roman",Times,serif;font-size:13pt;line-height:1.15;padding:15mm 10mm 15mm 25mm;transform-origin:0 0}
@@ -90,8 +100,7 @@ try{const p=sessionStorage.getItem('pw');if(p)go(p)}catch(e){}
 .nk-org{text-align:center;font-size:12pt}
 .nk-page h1{text-align:center;font-size:16pt;font-weight:700;margin:10pt 0 4pt}
 .nk-page h2{font-size:13pt;font-weight:700;margin:6pt 0}
-.nk-date{text-align:center;margin-bottom:8pt}
-.nk-staff{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin-bottom:8pt}.nk-staff div b{font-weight:700}
+.nk-staff{display:grid;grid-template-columns:1fr 1fr;gap:0 8px;margin:14pt 0 10pt}
 .nk-page table{width:100%;border-collapse:collapse;font-size:13pt;margin:0}
 .nk-page th,.nk-page td,.nk-page th:first-child,.nk-page td:first-child{padding:2px 5px;border:1px solid #000;color:#000;background:none;font-weight:400;text-align:left;white-space:normal;min-width:0;vertical-align:middle;position:static;box-shadow:none}
 .nk-page th{font-weight:700;text-align:center}
@@ -114,7 +123,7 @@ body{background:#fff!important}main{padding:0!important;max-width:none!important
 </style>
 <script>
 (function(){
-const API_NK='https://script.google.com/macros/s/AKfycbx12b37WqAr_41fJfla8GgcmI5bo5rl1YjXeNixcC9bK4tNyRngp32jow9HuLlzZJK44A/exec';
+const API_NK='DÁN_LINK_EXEC_NHẬT_KÝ_VÀO_ĐÂY';
 const g=id=>document.getElementById(id),z=n=>String(n).padStart(2,'0');
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const CA=['Đ','S','C'],CAT=['22:30 – 06:30','06:30 – 15:30','15:30 – 22:30'];
@@ -125,34 +134,36 @@ let items=[],cur=-1,gen=0,want='',cache={},bound=false,head=null;
 const keyOf=x=>x.y+'-'+z(x.m)+'-'+z(x.d)+'|'+x.c,cmp=(a,b)=>a.y-b.y||a.m-b.m||a.d-b.d||a.c-b.c;
 function parseName(n){const m=/^Ca[_\s-]*([ĐđDdSsCc])[_\s-]+(\d{1,2})[_\s-]+(\d{1,2})[_\s-]+(\d{4})/.exec(String(n));if(!m)return null;const k=m[1].toUpperCase();return{c:k==='S'?1:k==='C'?2:0,d:+m[2],m:+m[3],y:+m[4]}}
 function parseKey(k){const m=/^nkvh3:(\d{4})-(\d\d)-(\d\d)\|(\d)$/.exec(String(k||''));return m?{y:+m[1],m:+m[2],d:+m[3],c:+m[4]}:null}
-function html(){return `<div class="nk-bar card"><div class="nk-row"><label>Tháng <select id="nk-m"></select></label><label>Ngày <select id="nk-d"></select></label><div class="nk-ca" id="nk-ca"></div></div><div class="nk-row"><button type="button" id="nk-prev">‹ Ca trước</button><button type="button" id="nk-next">Ca sau ›</button><button type="button" id="nk-print">In / Lưu PDF</button><button type="button" id="nk-ref">Làm mới</button><label class="nk-file">Mở file .json từ máy<input id="nk-file" type="file" accept=".json,application/json"></label></div><div class="sub" id="nk-meta"></div></div><div id="nk-book"></div>`}
+function html(){return `<div class="nk-bar card"><div class="nk-row"><div class="nk-cal"><button type="button" id="nk-date" aria-haspopup="true"></button><div class="nk-pop" id="nk-pop" hidden></div></div><label>Ca <select id="nk-ca"></select></label></div><div class="nk-row"><button type="button" id="nk-prev">‹ Ca trước</button><button type="button" id="nk-next">Ca sau ›</button><button type="button" id="nk-print">In / Lưu PDF</button><button type="button" id="nk-ref">Làm mới</button><label class="nk-file">Mở file .json từ máy<input id="nk-file" type="file" accept=".json,application/json"></label></div><div class="sub" id="nk-meta"></div></div><div id="nk-book"></div>`}
 function grp(a){const out=[],map={};a.forEach(x=>{const s=String(x).trim(),m=/^(.+?)-(B\d+)$/i.exec(s);if(m){if(!map[m[1]]){map[m[1]]={k:m[1],l:[]};out.push(map[m[1]])}map[m[1]].l.push(m[2])}else out.push(s)});return out.map(o=>typeof o==='string'?o:o.l.length>1?o.k+'-('+o.l.join(', ')+')':o.k+'-'+o.l[0]).join(', ')}
 function lines(t){return String(t==null?'':t).split('\n').map(l=>esc(l).replace(/^(Nhận ca|Giao ca|Trong ca)/,'<b>$1</b>')).join('<br>')}
 function evHtml(N){const a=(Array.isArray(N)?N:[]).filter(r=>r&&(r.g||r.t)),rows=[];let add=false;a.forEach((r,i)=>{rows.push(r);if(!add&&/^\s*Nhận ca/i.test(r.t||'')){add=true;const nx=a[i+1];if(nx&&!/^\s*Giao ca/i.test(nx.t||''))rows.push({g:'',t:'Trong ca'})}});if(!rows.length)rows.push({g:'',t:''});return `<table class="nk-ev"><thead><tr><th>Thời gian</th><th>Nội dung và các biện pháp xử lý trong ca</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${esc(r.g)}</td><td>${lines(r.t)}</td></tr>`).join('')}</tbody></table>`}
 function eqHtml(M,v){M=M||{};v=v||{};const rows=[];equipment.forEach(([id,name])=>{if(id==='cvc'){const t=[1,2,3,4].filter(i=>v['cvc'+i]!=null&&v['cvc'+i]!=='').map(i=>`CVC${i}: ${esc(v['cvc'+i])} m`);if(t.length)rows.push(`<tr><td>${name}</td><td colspan="3">${t.join(' · ')}</td></tr>`);return}if(id==='cnn'){if(v.cnn)rows.push(`<tr><td>${name}</td><td colspan="3">Độ mở: ${esc(v.cnn)} m</td></tr>`);return}const c=['a','b','c'].map(k=>{const a=Array.isArray(M['d_'+id+k])?M['d_'+id+k].filter(Boolean):[];return a.length?(pumps.includes(id)?esc(grp(a)):esc(a.join(', '))):''});if(c.some(Boolean))rows.push(`<tr><td>${name}</td><td>${c[0]}</td><td>${c[1]}</td><td>${c[2]}</td></tr>`)});return rows.length?`<table class="nk-eq"><thead><tr><th>Thiết bị</th><th>Làm việc</th><th>Dự phòng</th><th>Sửa chữa</th></tr></thead><tbody>${rows.join('')}</tbody></table>`:'<div class="nk-empty">Không có thông tin phương thức vận hành.</div>'}
 function ground(M){const out=[];Object.keys(M||{}).forEach(k=>{if(/tiep|(^|_)td(_|$)/i.test(k)&&Array.isArray(M[k]))out.push(...M[k].filter(Boolean))});return out}
 function book(o,h){const P=o.P||{},v=o.v||{},M=o.M||{},gd=ground(M);
-const who=people.map(([k,n])=>{const a=Array.isArray(P[k])?P[k].filter(Boolean):[];return `<div>${n}: <b>${a.length?esc(a.join(', ')):'…'}</b></div>`}).join('');
-const dd=h?`Ngày ${z(h.d)} tháng ${z(h.m)} năm ${h.y} – Ca ${CA[h.c]} (${CAT[h.c]}) – Kíp ${esc(v.kip||'…')}`:`Kíp ${esc(v.kip||'…')}`;
-const p1=`<div class="nk-sheet"><section class="nk-page"><div class="nk-org"><b>CÔNG TY CỔ PHẦN THUỶ ĐIỆN ĐAKĐRINH</b><br>PHÂN XƯỞNG VẬN HÀNH - SỬA CHỮA</div><h1>NHẬT KÝ VẬN HÀNH</h1><div class="nk-date">${dd}</div><div class="nk-staff">${who}<div>Điều độ NSMO: <b>${v.nsmo?esc(v.nsmo):'…'}</b></div><div>Điều độ CSO: <b>${v.cso?esc(v.cso):'…'}</b></div></div>${evHtml(o.N)}</section></div>`;
+const who=people.map(([k,n])=>{const a=Array.isArray(P[k])?P[k].filter(Boolean):[];return `<div>${n}: ${esc(a.join(', '))}</div>`}).join('');
+const left=`<div>${h?`Ngày ${z(h.d)} tháng ${z(h.m)} năm ${h.y}`:'Ngày … tháng … năm …'}</div><div>Kíp: ${esc(v.kip)}</div><div>Ca: ${h?CA[h.c]:''}</div><div>Điều độ NSMO: ${esc(v.nsmo)}</div><div>Điều độ CSO: ${esc(v.cso)}</div>`;
+const p1=`<div class="nk-sheet"><section class="nk-page"><div class="nk-org"><b>CÔNG TY CỔ PHẦN THUỶ ĐIỆN ĐAKĐRINH</b><br>PHÂN XƯỞNG VẬN HÀNH - SỬA CHỮA</div><h1>NHẬT KÝ VẬN HÀNH</h1><div class="nk-staff"><div>${left}</div><div>${who}</div></div>${evHtml(o.N)}</section></div>`;
 const p2=`<div class="nk-sheet"><section class="nk-page"><h2>I. Phương thức vận hành lúc giao ca</h2>${eqHtml(M,v)}<h2>II. Vị trí tiếp địa lúc giao ca</h2><div>${gd.length?esc(gd.join(', ')):'Không có.'}</div><h2>III. Những điểm cần lưu ý</h2><div>${v.luuy?esc(v.luuy).replace(/\n/g,'<br>'):'Không có.'}</div><div class="nk-sign"><div><b>Người nhận ca</b><i></i><b>${esc(v.nhan)}</b></div><div><b>Người giao ca</b><i></i><b>${esc(v.giao)}</b></div></div></section></div>`;
 return p1+p2}
 function fit(){const b=g('nk-book');if(!b)return;const pw=210*96/25.4,s=Math.min(1,((b.clientWidth||pw)-2)/pw);b.querySelectorAll('.nk-sheet').forEach(sh=>{const p=sh.firstElementChild;p.style.transform='scale('+s+')';sh.style.width=pw*s+'px';sh.style.height=p.offsetHeight*s+'px'})}
 function render(o,fb){head=parseKey(o.key)||fb||null;g('nk-book').innerHTML=book(o,head);requestAnimationFrame(fit);const lk=o.lock?'Đã khóa ca lúc '+o.lock:'Chưa khóa ca';const m=g('nk-meta');if(m&&cur>=0)m.textContent=items[cur].name+' · '+lk}
-function fill(){if(cur<0)return;const it=items[cur],ms=[...new Set(items.slice().reverse().map(x=>x.y+'-'+x.m))];g('nk-m').innerHTML=ms.map(k=>{const[y,m]=k.split('-');return `<option value="${k}"${k==it.y+'-'+it.m?' selected':''}>Tháng ${m}/${y}</option>`}).join('');const ds=[...new Set(items.filter(x=>x.y==it.y&&x.m==it.m).map(x=>x.d))].sort((a,b)=>b-a);g('nk-d').innerHTML=ds.map(d=>`<option value="${d}"${d==it.d?' selected':''}>Ngày ${z(d)}</option>`).join('');g('nk-ca').innerHTML=[0,1,2].map(c=>{const j=items.findIndex(x=>x.y==it.y&&x.m==it.m&&x.d==it.d&&x.c==c);return `<button type="button" data-i="${j}" class="${c==it.c?'on':''}"${j<0?' disabled':''}>Ca ${CA[c]}</button>`}).join('');g('nk-prev').disabled=cur<=0;g('nk-next').disabled=cur>=items.length-1}
+let cy=0,cm=0;
+function calHtml(){const it=items[cur],has=new Set(items.filter(x=>x.y==cy&&x.m==cm).map(x=>x.d)),sd=(new Date(cy,cm-1,1).getDay()+6)%7,dim=new Date(cy,cm,0).getDate(),hp=items.some(x=>x.y<cy||(x.y==cy&&x.m<cm)),hn=items.some(x=>x.y>cy||(x.y==cy&&x.m>cm));let c='';for(let i=0;i<sd;i++)c+='<span></span>';for(let d=1;d<=dim;d++){const sel=it&&it.y==cy&&it.m==cm&&it.d==d;c+=`<button type="button" data-d="${d}" class="${sel?'on':''}"${has.has(d)?'':' disabled'}>${d}</button>`}return `<div class="nk-ch"><button type="button" data-mv="-1"${hp?'':' disabled'}>‹</button><b>Tháng ${z(cm)}/${cy}</b><button type="button" data-mv="1"${hn?'':' disabled'}>›</button></div><div class="nk-cg">${['T2','T3','T4','T5','T6','T7','CN'].map(x=>`<i>${x}</i>`).join('')}${c}</div>`}
+function fill(){if(cur<0)return;const it=items[cur];g('nk-date').disabled=false;g('nk-ca').disabled=false;g('nk-date').textContent='Ngày '+z(it.d)+'/'+z(it.m)+'/'+it.y+' ▾';g('nk-ca').innerHTML=[0,1,2].map(c=>{const j=items.findIndex(x=>x.y==it.y&&x.m==it.m&&x.d==it.d&&x.c==c);return `<option value="${j}"${c==it.c?' selected':''}${j<0?' disabled':''}>Ca ${CA[c]} (${CAT[c]})</option>`}).join('');g('nk-prev').disabled=cur<=0;g('nk-next').disabled=cur>=items.length-1}
 function pick(i){if(i<0||i>=items.length)return;cur=i;want=keyOf(items[i]);fill();show()}
 async function show(){const it=items[cur],id=++gen,box=g('nk-book'),ck=it.id+'|'+it.t;box.innerHTML='<div class="sub">Đang tải nhật ký…</div>';try{let o=cache[ck];if(!o){const r=await fetch(API_NK+'?action=get&id='+encodeURIComponent(it.id)),j=await r.json();if(j.error)throw Error(j.error);o=cache[ck]=j.data}if(id!==gen||!g('nk-book'))return;render(o,it)}catch(e){if(id===gen&&g('nk-book'))box.innerHTML='<div class="card">Không tải được nhật ký: '+esc(e.message)+'</div>'}}
-async function load(){const m=g('nk-meta');if(!/^https:/.test(API_NK)){m.textContent='Chưa gắn link thư mục Google Drive. Có thể mở file .json từ máy để xem thử.';return}m.textContent='Đang tải danh sách ca…';try{const r=await fetch(API_NK+'?action=list'),j=await r.json();if(j.error)throw Error(j.error);const best={};(j.files||[]).forEach(f=>{const p=parseName(f.name);if(!p)return;const x={...p,id:f.id,name:f.name,t:f.t||0},k=keyOf(x);if(!best[k]||best[k].t<x.t)best[k]=x});items=Object.values(best).sort(cmp);if(!g('nk-m'))return;if(!items.length){m.textContent='Chưa có nhật ký nào trong thư mục.';return}const i=items.findIndex(x=>keyOf(x)===want);pick(i>=0?i:items.length-1)}catch(e){if(g('nk-meta'))g('nk-meta').textContent='Không tải được danh sách nhật ký: '+e.message}}
+async function load(){const m=g('nk-meta');if(!/^https:/.test(API_NK)){m.textContent='Chưa gắn link thư mục Google Drive. Có thể mở file .json từ máy để xem thử.';return}m.textContent='Đang tải danh sách ca…';try{const r=await fetch(API_NK+'?action=list'),j=await r.json();if(j.error)throw Error(j.error);const best={};(j.files||[]).forEach(f=>{const p=parseName(f.name);if(!p)return;const x={...p,id:f.id,name:f.name,t:f.t||0},k=keyOf(x);if(!best[k]||best[k].t<x.t)best[k]=x});items=Object.values(best).sort(cmp);if(!g('nk-date'))return;if(!items.length){m.textContent='Chưa có nhật ký nào trong thư mục.';return}const i=items.findIndex(x=>keyOf(x)===want);pick(i>=0?i:items.length-1)}catch(e){if(g('nk-meta'))g('nk-meta').textContent='Không tải được danh sách nhật ký: '+e.message}}
 function init(){const sel=(f)=>()=>{const it=items[cur];if(it)f(it)},last=a=>a.length?a[a.length-1]:-1,idx=f=>{let r=-1;items.forEach((x,j)=>{if(f(x))r=j});return r};
-g('nk-m').onchange=()=>{const[y,m]=g('nk-m').value.split('-').map(Number);pick(idx(x=>x.y==y&&x.m==m))};
-g('nk-d').onchange=sel(it=>pick(idx(x=>x.y==it.y&&x.m==it.m&&x.d==+g('nk-d').value)));
-g('nk-ca').onclick=e=>{const b=e.target.closest('button');if(b&&!b.disabled)pick(+b.dataset.i)};
+g('nk-date').onclick=()=>{const p=g('nk-pop');if(cur<0)return;if(p.hidden){cy=items[cur].y;cm=items[cur].m;p.innerHTML=calHtml()}p.hidden=!p.hidden};
+g('nk-pop').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled)return;const p=g('nk-pop');if(b.dataset.mv){cm+=+b.dataset.mv;if(cm<1){cm=12;cy--}if(cm>12){cm=1;cy++}p.innerHTML=calHtml();return}if(b.dataset.d){const d=+b.dataset.d,c0=items[cur]?items[cur].c:1;let j=idx(x=>x.y==cy&&x.m==cm&&x.d==d&&x.c==c0);if(j<0)j=idx(x=>x.y==cy&&x.m==cm&&x.d==d);p.hidden=true;pick(j)}};
+g('nk-ca').onchange=()=>pick(+g('nk-ca').value);
 g('nk-prev').onclick=()=>pick(cur-1);g('nk-next').onclick=()=>pick(cur+1);
 g('nk-ref').onclick=()=>{cache={};load()};
 g('nk-print').onclick=()=>{if(!g('nk-book').querySelector('.nk-page'))return;const t=document.title;if(head)document.title='Ca_'+CA[head.c]+'_'+z(head.d)+'_'+z(head.m)+'_'+head.y;const back=()=>{document.title=t;window.removeEventListener('afterprint',back)};window.addEventListener('afterprint',back);window.print()};
 g('nk-file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{let t=await f.text();if(t.charCodeAt(0)===0xFEFF)t=t.slice(1);const o=JSON.parse(t);if(!o||typeof o!=='object'||!('N'in o||'M'in o||'P'in o||'v'in o))throw Error('không phải file nhật ký vận hành');gen++;cur=-1;g('nk-prev').disabled=g('nk-next').disabled=true;render(o,parseName(f.name));g('nk-meta').textContent='Đang xem file từ máy: '+f.name+(o.lock?' · Đã khóa ca lúc '+o.lock:'')}catch(err){g('nk-book').innerHTML='<div class="card">Không đọc được file: '+esc(err.message)+'</div>'}e.target.value=''};
-if(!bound){window.addEventListener('resize',fit);bound=true}
-g('nk-prev').disabled=g('nk-next').disabled=true;load()}
+if(!bound){window.addEventListener('resize',fit);document.addEventListener('click',e=>{const p=g('nk-pop');if(p&&!p.hidden&&!e.target.closest('.nk-cal'))p.hidden=true});bound=true}
+g('nk-prev').disabled=g('nk-next').disabled=g('nk-date').disabled=g('nk-ca').disabled=true;g('nk-date').textContent='Chọn ngày ▾';load()}
 window.NK={html,init};
 })();
 </script>
