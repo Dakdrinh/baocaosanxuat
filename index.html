@@ -154,98 +154,81 @@ function assessment(){
   const calcDown=required?v.qMachine+v.qOutlet+v.qSpill:null;
   const delta=calcDown!==null&&v.qDownSheet!==null?calcDown-v.qDownSheet:null;
   const f=(x,d=2)=>x===null||x===undefined?'–':F(x,d);
-  const cardMetric=(label,value,unit,accent)=>`<div class="hydro-metric ${accent||''}"><div class="hydro-label">${label}</div><strong>${value}</strong><small>${unit}</small></div>`;
-  const badge=matched?`<span class="hydro-pill hydro-ok">● Đã khớp thời điểm</span>`:`<span class="hydro-pill hydro-warn">● Chưa đồng bộ</span>`;
-  let out=`<style>
-  .hydro-panel{color:var(--text,var(--tx,#172b4d));font-size:14px}
-  .hydro-panel *{box-sizing:border-box}
-  .hydro-title{display:flex;align-items:center;gap:10px;margin:8px 0 14px;font-size:21px;font-weight:800;color:var(--text,var(--tx,#172b4d))}
-  .hydro-title .drop{color:#1685ed;font-size:25px}
-  .hydro-meta{background:var(--card,#fff);border:1px solid var(--border,var(--bd,#d8e1ed));border-radius:12px;padding:12px 14px;margin-bottom:12px}
-  .hydro-meta-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:7px}
-  .hydro-pill{border-radius:20px;padding:5px 10px;font-size:12px;font-weight:700}.hydro-ok{background:#15945d;color:#fff}.hydro-warn{background:#bd7916;color:#fff}
-  .hydro-meta-line{font-size:12px;color:var(--muted,#64748b);line-height:1.65}
-  .hydro-metrics{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin:10px 0 14px}
-  .hydro-metric{background:var(--card,#fff);border:1px solid var(--border,var(--bd,#d8e1ed));border-radius:13px;padding:13px 14px;min-height:91px;box-shadow:0 1px 2px #19365b0a}
-  .hydro-label{font-size:12px;color:var(--muted,#64748b);margin-bottom:9px}.hydro-metric strong{font-size:23px;letter-spacing:-.4px;color:var(--text,var(--tx,#172b4d));white-space:nowrap}.hydro-metric small{font-size:12px;color:var(--muted,#64748b);margin-left:5px}
-  .hydro-metric.blue{background:linear-gradient(135deg,#f2f8ff,#e5f3ff);border-color:#b8dafa}.hydro-metric.green{background:linear-gradient(135deg,#f1fff8,#e0fbf1);border-color:#b9eed8}.hydro-metric.purple{background:linear-gradient(135deg,#f7f5ff,#eeebff);border-color:#d6d0ff}.hydro-metric.pink{background:linear-gradient(135deg,#fff6fa,#fce8f2);border-color:#f4c9dd}.hydro-metric.teal{background:linear-gradient(135deg,#f1fbff,#e0f5ff);border-color:#b9e4fa}
-  .hydro-main{display:grid;grid-template-columns:minmax(270px,.9fr) minmax(430px,2fr);gap:14px;align-items:stretch}
-  .hydro-card{background:var(--card,#fff);border:1px solid var(--border,var(--bd,#d8e1ed));border-radius:14px;padding:14px;margin-bottom:12px}
-  .hydro-card h3{margin:0 0 11px;font-size:17px;color:var(--text,var(--tx,#172b4d))}
-  .hydro-row{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--border,var(--bd,#e1e8f0))}
-  .hydro-row:last-child{border-bottom:0}.hydro-row b{white-space:nowrap}
-  .hydro-total{background:linear-gradient(100deg,#eaf3ff,#dcecff);color:#123f91;border:1px solid #b9d5fb;border-radius:10px;padding:11px;margin:9px 0;font-weight:800}
-  .hydro-diff{background:#fff0f1;color:#b42335;border:1px solid #ffd0d5;border-radius:10px;padding:10px;font-weight:800}
-  .hydro-advice{border:1.5px solid #f0b43c;background:linear-gradient(135deg,#fffdf5,#fffaf0 48%,#fff);border-radius:15px;padding:16px}
-  .hydro-advice h3{font-size:23px;color:#173766;margin:9px 0 5px}.hydro-lead{font-size:13px;color:#53627a;line-height:1.5}
-  .hydro-tag{display:inline-block;background:#ffe6a3;color:#8a4a00;border-radius:9px;padding:7px 11px;font-weight:800}
-  .hydro-columns{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(220px,.9fr);gap:14px;margin-top:15px}
-  .hydro-facts{border-right:1px solid #d9e1eb;padding-right:14px}.hydro-facts b{color:#183765}.hydro-fact{margin:7px 0;line-height:1.4}
-  .hydro-threshold{background:linear-gradient(135deg,#efffe9,#e3f9e8);border:1px solid #b8e5b2;border-radius:12px;padding:13px;text-align:center;color:#17652b}
-  .hydro-threshold strong{display:block;font-size:25px;margin-top:7px;line-height:1.3}
-  .hydro-formula{background:#effbfc;border:1px solid #b7e3df;border-radius:11px;padding:10px;margin-top:8px;text-align:center;line-height:1.55;color:#24445a}
-  .hydro-alert{display:flex;gap:11px;align-items:flex-start;background:#fff2f0;border:1px solid #ffc6bf;color:#a32218;border-radius:11px;padding:11px 13px;margin-top:11px;line-height:1.45}
-  .hydro-alert b{background:#ffd9d3;border-radius:8px;padding:5px 8px;white-space:nowrap}
-  .hydro-note{background:#eef6ff;border:1px solid #d2e7ff;border-radius:11px;padding:11px 13px;margin-top:9px;color:#183b70;font-size:13px;line-height:1.5}
-  .hydro-chart{display:flex;align-items:flex-end;gap:10px;height:180px;padding:12px 6px 0;border-bottom:1px solid var(--border,var(--bd,#d8e1ed))}
-  .hydro-barbox{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;min-width:0}
-  .hydro-bar{width:min(48px,76%);border-radius:7px 7px 0 0;min-height:2px;background:#2583ec}
-  .hydro-bar.green{background:#38bd70}.hydro-bar.pink{background:#e45d91}.hydro-bar.purple{background:#7956d7}.hydro-bar.blue{background:#1684dc}
-  .hydro-barbox b{font-size:12px}.hydro-barbox small{text-align:center;font-size:11px;color:var(--muted,#64748b);min-height:28px}
-  .hydro-eq{display:flex;align-items:center;justify-content:space-around;gap:8px;flex-wrap:wrap;background:#eaf3ff;border:1px solid #a9ccfb;border-radius:12px;padding:10px;margin-top:12px}
-  .hydro-eq span{background:#fff;border:1px solid #d7e4f5;border-radius:9px;padding:7px 10px;text-align:center;min-width:88px}.hydro-eq b{font-size:18px}
-  .hydro-small{font-size:12px;color:var(--muted,#64748b);line-height:1.5}
-  @media(max-width:1050px){.hydro-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.hydro-main{grid-template-columns:1fr}.hydro-columns{grid-template-columns:1fr}.hydro-facts{border-right:0;border-bottom:1px solid #d9e1eb;padding:0 0 12px}}
-  @media(max-width:560px){.hydro-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.hydro-metric strong{font-size:19px}.hydro-advice h3{font-size:19px}.hydro-alert{display:block}.hydro-alert b{display:inline-block;margin-bottom:6px}}
-  </style><div class="hydro-panel">
-  <div class="hydro-title"><span class="drop">◉</span> Đánh giá vận hành theo Quyết định 2137/QĐ-TTg</div>
-  <div class="hydro-meta"><div class="hydro-meta-top"><b>Đồng bộ dữ liệu</b>${badge}</div>
-  <div class="hydro-meta-line">Mốc mới nhất ThuyVan: ${fmtTime(latestTv)} · Mốc mới nhất DapTran: ${fmtTime(latestDt)}</div>
-  <div class="hydro-meta-line"><b>Thời điểm đánh giá:</b> ${matched?fmtTime(latestTv):'Chưa đồng bộ'} · Trạm tham chiếu: <b>${stationName}</b>. Không tự chuyển sang trạm còn lại khi thiếu số liệu.</div>
-  ${!tv.length||!dt.length?`<div class="hydro-alert">Thiếu dữ liệu ở sheet ${!tv.length?'ThuyVan':''}${!tv.length&&!dt.length?' và ':''}${!dt.length?'DapTran':''}.</div>`:''}
-  ${!matched&&tv.length&&dt.length?`<div class="hydro-alert">Hai sheet chưa có cùng mốc thời gian mới nhất. Mốc chung gần nhất: ${fmtTime(latestCommon)}. Hệ thống không ghép số liệu khác thời điểm.</div>`:''}</div>`;
-  if(!matched)return out+`<div class="hydro-card"><b>Chưa đủ dữ liệu đồng bộ để đánh giá.</b><div class="hydro-small">Vui lòng chờ ThuyVan và DapTran có cùng thời điểm cập nhật.</div></div></div>`;
-  out+=`<div class="hydro-metrics">
-    ${cardMetric('Mực nước hồ',f(v.h),'m','blue')}${cardMetric('Q về hồ',f(v.qIn),'m³/s','green')}${cardMetric('Q chạy máy',f(v.qMachine),'m³/s','purple')}
-    ${cardMetric('Q ống xả',f(v.qOutlet),'m³/s','blue')}${cardMetric('Q xả tràn hiện tại · DapTran!F',f(v.qSpill),'m³/s','pink')}${cardMetric('H '+stationName,f(v.station),'m','teal')}
-  </div>`;
-  if(!required||!stationOK)return out+`<div class="hydro-card"><b>Chưa đủ dữ liệu để đánh giá</b><div class="hydro-small">${!stationOK?'Thiếu mực nước trạm tham chiếu '+stationName+'. ':''}${!required?'Một hoặc nhiều thông số vận hành bắt buộc đang trống hoặc không hợp lệ.':''} Không đưa ra nhận định chế độ hoặc ngưỡng tính toán.</div></div></div>`;
-  const qNeed=v.qIn-v.qMachine-v.qOutlet;
-  const qMaintainLow=Math.max(0,.9*v.qIn-v.qMachine-v.qOutlet),qMaintainHigh=Math.max(0,1.1*v.qIn-v.qMachine-v.qOutlet);
-  const lowerText=qNeed>0?`Q xả tràn cần lớn hơn ${f(qNeed)} m³/s để tổng Q về hạ du lớn hơn Q về hồ.`:'Q chạy máy và Q ống xả hiện tại đã lớn hơn Q về hồ; về mặt cân bằng không cần thêm Q xả tràn để đạt điều kiện tổng xả lớn hơn Q về hồ.';
-  const cutText=qNeed>0?`Q xả tràn phải nhỏ hơn ${f(qNeed)} m³/s để tổng Q về hạ du nhỏ hơn Q về hồ.`:'Không có giá trị Q xả tràn không âm nào thỏa điều kiện tổng xả nhỏ hơn Q về hồ với Q máy và Q ống xả hiện tại.';
-  const flowStatus=calcDown>v.qIn?'Tổng Q về hạ du lớn hơn Q về hồ':calcDown<v.qIn?'Tổng Q về hạ du nhỏ hơn Q về hồ':'Tổng Q về hạ du bằng Q về hồ';
-  const maxBar=Math.max(v.qIn,calcDown,v.qMachine,v.qOutlet,v.qSpill,1);
-  const bars=[['Q về hồ',v.qIn,''],['Q máy',v.qMachine,'green'],['Q ống xả',v.qOutlet,'purple'],['Q tràn',v.qSpill,'pink'],['Tổng Q hạ du',calcDown,'blue']];
-  out+=`<div class="hydro-main"><div>
-    <div class="hydro-card"><h3>💧 Cân bằng lưu lượng</h3>
-      <div class="hydro-row"><span>Q về hồ</span><b>${f(v.qIn)} m³/s</b></div>
-      <div class="hydro-row"><span>Q chạy máy</span><b>${f(v.qMachine)} m³/s</b></div>
-      <div class="hydro-row"><span>Q ống xả</span><b>${f(v.qOutlet)} m³/s</b></div>
-      <div class="hydro-row"><span>Q xả tràn hiện tại</span><b>${f(v.qSpill)} m³/s</b></div>
-      <div class="hydro-total">Tổng Q về hạ du <span style="float:right">${f(calcDown)} m³/s</span><div class="hydro-small">(Q máy + Q tràn + Q ống xả)</div></div>
-      <div class="hydro-diff">Chênh lệch (Q về hồ − Tổng Q về hạ du)<span style="float:right">${f(v.qIn-calcDown)} m³/s</span></div>
-      <div class="hydro-small" style="margin-top:8px">Đối chiếu ThuyVan!G: ${f(v.qDownSheet)} m³/s · Sai khác với tổng tự tính: ${f(delta)} m³/s.</div>
+  const qSpillThreshold=v.qIn!==null&&v.qMachine!==null&&v.qOutlet!==null?v.qIn-v.qMachine-v.qOutlet:null;
+  const qMaintainMin=qSpillThreshold!==null?Math.max(0,.9*v.qIn-v.qMachine-v.qOutlet):null;
+  const qMaintainMax=qSpillThreshold!==null?Math.max(0,1.1*v.qIn-v.qMachine-v.qOutlet):null;
+  const badge=matched?`<span class="hv-pill hv-good">Đã khớp thời điểm</span>`:`<span class="hv-pill hv-warn">Chưa đồng bộ</span>`;
+  const gateList=v.gates.map((x,i)=>`<li><span>CVC${i+1}:</span><b>${f(x,1)} m.</b></li>`).join('');
+  const diffText=delta===null?'Chưa đủ dữ liệu':`${delta<0?'−':''}${f(Math.abs(delta))} m³/s`;
+  const css=`<style>
+  .hv-layout{font-family:inherit;color:#172b4d;font-size:14px;line-height:1.45}
+  .hv-layout *{box-sizing:border-box}
+  .hv-forecast{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#f7fbff;border:1px solid #b8cde8;border-radius:11px;padding:10px 14px;margin:0 0 14px;color:#172b4d}
+  .hv-forecast strong{font-size:14px}.hv-forecast .hv-pill{margin-left:auto}
+  .hv-sync{font-size:11px;color:#50627a;margin-top:4px}
+  .hv-pill{display:inline-block;border-radius:20px;padding:4px 10px;font-size:11px;font-weight:700;white-space:nowrap}
+  .hv-good{background:#d9f6e7;color:#11643b;border:1px solid #9bdcb8}.hv-warn{background:#fff1d5;color:#8a5100;border:1px solid #f2d08a}
+  .hv-grid{display:grid;grid-template-columns:1fr 1.08fr;gap:14px}
+  .hv-card{background:#fff;border:1px solid #b9cbe0;border-radius:12px;padding:13px 15px;min-width:0;box-shadow:0 2px 7px rgba(29,61,101,.06)}
+  .hv-card h3{font-size:14px;font-weight:800;text-align:center;color:#18365e;margin:0 0 7px;letter-spacing:.15px}
+  .hv-time{font-size:12px;color:#354b68;margin-bottom:5px}
+  .hv-list{list-style:none;padding:0;margin:5px 0 0}
+  .hv-list li{display:flex;justify-content:space-between;gap:10px;padding:3px 4px;color:#233b5b;border-bottom:1px dashed #e2eaf3}
+  .hv-list li:last-child{border-bottom:0}.hv-list b{color:#142b4e;white-space:nowrap}
+  .hv-total{margin-top:8px;background:#eaf3ff;border:1px solid #c4dcfa;border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;gap:8px;color:#17468b;font-weight:800}
+  .hv-total b{font-size:16px;white-space:nowrap}
+  .hv-diff{grid-column:2;background:#fff3f3;border:1px solid #f3c5c9;border-radius:9px;padding:9px 12px;color:#9e2431;font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .hv-diff b{white-space:nowrap}
+  .hv-gates{background:#f7faff}
+  .hv-gates ul{list-style:none;padding:0;margin:5px 0}
+  .hv-gates li{display:flex;gap:7px;padding:3px 5px;color:#263f60}
+  .hv-gates li:before{content:"–";color:#56708f}.hv-gates li b{font-weight:700}
+  .hv-qspill{margin-top:6px;padding:8px 10px;background:#fff0f6;border:1px solid #f3c5d9;border-radius:8px;color:#8d2452;font-weight:700}
+  .hv-suggest{background:#f8fbff;border-color:#a9c5e8}
+  .hv-suggest .hv-intro{font-size:12px;color:#536984;text-align:left;margin:0 0 8px}
+  .hv-mode{background:#eaf3ff;border:1px solid #bdd6f6;color:#173d72;border-radius:8px;padding:9px 10px;font-weight:800;margin:7px 0}
+  .hv-calc{background:#effaf1;border:1px solid #bde4c5;border-radius:9px;padding:10px;color:#205b32;margin-top:8px}
+  .hv-calc strong{display:block;font-size:20px;line-height:1.35;margin-top:3px}
+  .hv-formula{font-size:12px;color:#405872;line-height:1.55;margin-top:7px}
+  .hv-warnbox{background:#fff6e8;border:1px solid #f0d5a8;border-radius:8px;padding:9px 10px;margin-top:8px;color:#74501b;font-size:12px;line-height:1.5}
+  .hv-missing{background:#fff7e9;border:1px solid #eed39c;border-radius:9px;padding:10px;color:#795319;margin-top:8px}
+  @media(max-width:760px){.hv-grid{grid-template-columns:1fr}.hv-diff{grid-column:1}}
+  </style>`;
+  let out=css+`<div class="hv-layout">
+    <div class="hv-forecast"><div><strong>Dự báo mưa lớn trong 24–48 giờ tới</strong><div class="hv-sync">Trạng thái và số hiệu bản tin được cập nhật tại mục Dự báo mưa lớn.</div></div>${badge}</div>
+    <div class="hv-grid">
+      <section class="hv-card"><h3>THÔNG SỐ HỒ CHỨA</h3>
+        <div class="hv-time"><b>Thời điểm:</b> ${fmtTime(matched?latestTv:latestTv||latestDt)}</div>
+        <ul class="hv-list">
+          <li><span>Mực nước hồ:</span><b>${f(v.h)} m.</b></li>
+          <li><span>Q về hồ:</span><b>${f(v.qIn)} m³/s.</b></li>
+          <li><span>Q chạy máy:</span><b>${f(v.qMachine)} m³/s.</b></li>
+          <li><span>Q ống xả:</span><b>${f(v.qOutlet)} m³/s.</b></li>
+          <li><span>Q tràn hiện tại:</span><b>${f(v.qSpill)} m³/s.</b></li>
+        </ul>
+        <div class="hv-total"><span>Tổng Q về hạ du:</span><b>${f(calcDown)} m³/s.</b></div>
+      </section>
+      <section class="hv-card"><h3>THÔNG SỐ HẠ DU<br>TẠI TRẠM THỦY VĂN ${stationName.toUpperCase()}</h3>
+        <div class="hv-time"><b>Thời điểm:</b> ${fmtTime(matched?latestTv:latestDt)}</div>
+        <ul class="hv-list"><li><span>Mực nước hạ du:</span><b>${f(v.station,2)} m.</b></li></ul>
+      </section>
+      <div class="hv-diff"><span>Chênh lệch giữa Q về và Tổng Q về hạ du:</span><b>${diffText}</b></div>
+      <section class="hv-card hv-gates"><h3>ĐỘ MỞ CÁC CỬA VAN CUNG</h3>
+        <div class="hv-time"><b>Thời điểm:</b> ${fmtTime(matched?latestTv:latestDt)}</div>
+        <ul>${gateList}</ul>
+        <div class="hv-qspill">Q tràn hiện tại: ${f(v.qSpill)} m³/s.</div>
+      </section>
+      <section class="hv-card hv-suggest"><h3>GỢI Ý TÌNH HUỐNG VẬN HÀNH HỒ</h3>
+        <p class="hv-intro"><b>Theo các tình huống trong Quyết định 2137.</b><br>Gợi ý Q xả tràn</p>
+        ${!matched?`<div class="hv-missing">Chưa thể đánh giá: ThuyVan và DapTran chưa có cùng mốc thời gian mới nhất. Hệ thống không ghép dữ liệu khác thời điểm.</div>`:
+          !required||!stationOK?`<div class="hv-missing">Chưa đủ dữ liệu đầu vào hợp lệ để tính toán. Vui lòng kiểm tra các thông số hồ chứa, trạm hạ du và cửa van.</div>`:
+          `<div class="hv-mode">Đánh giá cân bằng lưu lượng hiện tại: ${calcDown>v.qIn?'Tổng Q hạ du > Q về hồ':calcDown<v.qIn?'Tổng Q hạ du < Q về hồ':'Tổng Q hạ du = Q về hồ'}.</div>
+          <div class="hv-calc">Ngưỡng Q xả tràn theo điều kiện tổng Q hạ du lớn hơn Q về hồ<strong>${qSpillThreshold>0?'Q xả tràn > '+f(qSpillThreshold)+' m³/s':'Không cần xả tràn thêm để đạt điều kiện này'}</strong></div>
+          <div class="hv-formula">Cách tính: Q về hồ − Q chạy máy − Q ống xả<br>= ${f(v.qIn)} − ${f(v.qMachine)} − ${f(v.qOutlet)} = ${f(qSpillThreshold)} m³/s.<br><br>Tham khảo điều kiện duy trì mực nước (±10%): Q xả tràn ${f(qMaintainMin)}–${f(qMaintainMax)} m³/s.</div>
+          <div class="hv-warnbox">Đây là ngưỡng cân bằng toán học, chưa phải kết luận tự động về chế độ vận hành hoặc lệnh mở cửa van. Việc chọn tình huống phải xét đầy đủ mực nước hồ theo thời đoạn, mực nước trạm, dự báo/cấp báo động, quy trình và chỉ đạo của cấp có thẩm quyền.</div>`}
+      </section>
     </div>
-    <div class="hydro-card"><h3>▥ Biểu đồ cân bằng lưu lượng</h3><div class="hydro-chart">${bars.map(([n,x,c])=>`<div class="hydro-barbox"><b>${f(x)}</b><div class="hydro-bar ${c}" style="height:${Math.max(2,x/maxBar*120)}px"></div><small>${n}</small></div>`).join('')}</div><div class="hydro-small">Đơn vị: m³/s</div></div>
-  </div>
-  <div class="hydro-advice"><div class="hydro-tag">⚙ Gợi ý tình huống vận hành</div>
-    <h3>ĐIỀU KIỆN CÂN BẰNG LƯU LƯỢNG</h3><div class="hydro-lead">Theo Quyết định 2137/QĐ-TTg và các điều kiện vận hành hồ chứa. Đây là phần hỗ trợ đánh giá, không phải lệnh điều khiển.</div>
-    <div class="hydro-columns"><div class="hydro-facts"><b>▣ Căn cứ đánh giá</b>
-      <div class="hydro-fact">✓ Mực nước hồ: <b>${f(v.h)} m</b>.</div>
-      <div class="hydro-fact">✓ H ${stationName}: <b>${f(v.station)} m</b>.</div>
-      <div class="hydro-fact">✓ Q về hồ: <b>${f(v.qIn)} m³/s</b>.</div>
-      <div class="hydro-fact">✓ Tổng Q về hạ du: <b>${f(calcDown)} m³/s</b> ${calcDown<v.qIn?'&lt;':calcDown>v.qIn?'&gt;':'='} Q về hồ.</div>
-      <div class="hydro-fact">✓ Độ mở cửa van: ${v.gates.map((x,i)=>`CVC${i+1} ${f(x,1)} m`).join(' · ')}.</div>
-    </div><div>
-      <div class="hydro-threshold"><b>Ngưỡng tính theo điều kiện tổng Q hạ du lớn hơn Q về hồ</b><strong>${qNeed>0?'Q xả tràn > '+f(qNeed)+' m³/s':'Không cần xả tràn thêm để đạt Q hạ du > Q về hồ'}</strong></div>
-      <div class="hydro-formula">(Q tổng xả yêu cầu − Q chạy máy − Q ống xả)<br>= ${f(v.qIn)} − ${f(v.qMachine)} − ${f(v.qOutlet)}<br>= ${f(qNeed)} m³/s</div>
-    </div></div>
-    <div class="hydro-alert"><b>⚠ Cảnh báo</b><span>Tổng Q về hạ du hiện tại (${f(calcDown)} m³/s) ${calcDown<v.qIn?'nhỏ hơn':calcDown>v.qIn?'lớn hơn':'bằng'} Q về hồ (${f(v.qIn)} m³/s). ${calcDown<v.qIn?'Theo cân bằng lưu lượng, hồ có xu hướng tích nước.':'Tiếp tục đối chiếu điều kiện vận hành và diễn biến thủy văn.'}</span></div>
-    <div class="hydro-note"><b>ⓘ Lưu ý:</b> Tổng Q về hạ du = Q chạy máy + Q xả tràn + Q ống xả. Q xả tràn hiện tại lấy từ <b>DapTran!F</b>, không lấy ThuyVan!C. Với điều kiện duy trì mực nước (tổng Q xả trong khoảng ±10% Q về hồ), Q xả tràn tính toán tham khảo ${f(qMaintainLow)}–${f(qMaintainHigh)} m³/s sau khi xét Q máy và Q ống xả. Với điều kiện giảm lũ, yêu cầu là tổng Q xả nhỏ hơn Q về hồ; đây là điều kiện bất đẳng thức, không phải một lưu lượng mục tiêu cố định. Ngưỡng trên chỉ là phép tính cân bằng, không phải lệnh mở cửa van. Cần xét đầy đủ thời đoạn, dự báo, mực nước trạm và chỉ đạo của cấp có thẩm quyền.</div>
-    <div class="hydro-eq"><b>Tổng Q về hạ du =</b><span>Q chạy máy<br><b>${f(v.qMachine)}</b></span><b>+</b><span>Q xả tràn<br><b>${f(v.qSpill)}</b></span><b>+</b><span>Q ống xả<br><b>${f(v.qOutlet)}</b></span><b>= ${f(calcDown)} m³/s</b></div>
-  </div></div>
-  <div class="hydro-card"><b>Lưu ý khi kết luận chế độ vận hành</b><div class="hydro-small">Các ngưỡng trên chỉ chuyển điều kiện tổng lưu lượng thành phần lưu lượng xả tràn còn lại. Dashboard không tự chọn chế độ chỉ từ một vài thông số tức thời. Việc xác định chế độ thực tế còn phải xét giới hạn mực nước hồ theo thời đoạn, mực nước trạm tham chiếu, lưu lượng đến hồ, bản tin dự báo/cấp báo động và quyết định điều hành của cơ quan có thẩm quyền. Không sử dụng kết quả này như lệnh điều khiển cửa van; phải đối chiếu quy trình vận hành hồ chứa và chỉ đạo điều hành hiện hành.</div></div></div>`;
+  </div>`;
   return out;
 }
 async function api(b){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pw:PWD,...b})}),j=await r.json();if(j.error)throw new Error(j.error=='server'?'server: '+j.detail:j.error);return j}
