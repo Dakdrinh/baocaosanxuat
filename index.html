@@ -2,7 +2,7 @@
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<title>Thuỷ điện Đakđrinh - Báo cáo sản xuất</title>
+<title>Thuỷ điện Đakđrinh - Dashboard vận hành</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 :root{--bg:#f4f6f9;--cd:#fff;--tx:#1c2430;--mu:#5d6a79;--bd:#dde2e8;--ac:#1a6fb5;--g:#1e8e5a;--o:#c77700;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -164,11 +164,22 @@ function assessment(){
   else out+=`<p><b>Thời điểm đánh giá: ${fmtTime(latestTv)}</b></p>`;
   out+=`<div class="sub">Trạm tham chiếu đang cấu hình: <b>${stationName}</b>. Không tự chuyển sang trạm còn lại khi thiếu số liệu.</div></div>`;
   if(!matched)return out+`<div class="card"><b>Chưa đủ dữ liệu đồng bộ</b><div class="sub">Chờ hai sheet cập nhật cùng thời điểm rồi hệ thống mới tiếp tục đánh giá.</div></div>`;
-  out+=`<div class="grid g3">${cardV('Mực nước hồ',v.h,'m')}${cardV('Q về hồ',v.qIn,'m³/s',1)}${cardV('Q xả tràn tức thời (DapTran!F)',v.qSpill,'m³/s',2)}${cardV('Q chạy máy',v.qMachine,'m³/s',2)}${cardV('Q ống xả',v.qOutlet,'m³/s',2)}${cardV('Tổng Q về hạ du',v.qDown,'m³/s',2)}${cardV('H '+stationName,v.station,'m')}${cardV('H Trà Khúc',val(rD,6),'m')}${cardV('H Sơn Giang',val(rD,7),'m')}</div>`;
+  out+=`<div class="grid g3">${cardV('Mực nước hồ',v.h,'m')}${cardV('Q về hồ',v.qIn,'m³/s',1)}${cardV('Q xả tràn tức thời (DapTran!F)',v.qSpill,'m³/s',2)}${cardV('Q chạy máy',v.qMachine,'m³/s',2)}${cardV('Q ống xả',v.qOutlet,'m³/s',2)}${cardV('Tổng Q về hạ du',v.qDown,'m³/s',2)}${cardV('H Trà Khúc',val(rD,6),'m')}${cardV('H Sơn Giang',val(rD,7),'m')}</div>`;
   out+=`<div class="card"><b>Độ mở cửa van tại ${fmtTime(latestTv)}</b><div class="sub">${v.gates.map((x,i)=>`CVC${i+1}: ${x===null?'–':F(x,1)+' m'}`).join(' · ')}</div></div>`;
   if(!stationOK||!allRequired)out+=`<div class="card"><b>Chưa đủ dữ liệu để đánh giá</b><div class="sub">${!stationOK?'Thiếu mực nước trạm tham chiếu '+stationName+'. ':''}${!allRequired?'Một hoặc nhiều thông số vận hành bắt buộc đang trống hoặc không hợp lệ.':''} Không đưa ra nhận định chế độ hoặc lưu lượng xả đề xuất.</div></div>`;
-  else out+=`<div class="card"><b>Kiểm tra cân bằng lưu lượng</b><div class="sub">Q chạy máy + Q ống xả + Q xả tràn tức thời = <b>${F(calcDown,2)} m³/s</b></div><div class="sub">So với Tổng Q về hạ du tại ThuyVan!G = <b>${F(v.qDown,2)} m³/s</b>; chênh lệch = <b>${F(delta,2)} m³/s</b>.</div><div class="sub">Q xả tràn dùng cho đánh giá lấy từ <b>DapTran!F</b>, không dùng ThuyVan!C vì đây là số liệu trung bình theo khoảng thời gian.</div></div>`;
-  out+=`<div class="card"><b>Nhận định theo quy trình</b><div class="sub">Bảng này hiện xác nhận và trình bày dữ liệu đồng bộ. Để kết luận chế độ vận hành và tính khoảng lưu lượng xả tham khảo, còn phải xét điều kiện dự báo mưa lũ, cấp báo động, mực nước giới hạn theo thời đoạn và quyết định điều hành của cơ quan có thẩm quyền. Vì vậy hệ thống chưa tự đưa ra lệnh hoặc giá trị xả tràn mục tiêu chỉ từ các số liệu tức thời.</div></div>`;
+  else {
+    const qNeed=v.qIn-v.qMachine-v.qOutlet;
+    const qMaintainLow=Math.max(0,0.9*v.qIn-v.qMachine-v.qOutlet);
+    const qMaintainHigh=Math.max(0,1.1*v.qIn-v.qMachine-v.qOutlet);
+    const qBase=Math.max(0,qNeed);
+    const lowerText=qNeed>0?`Q xả tràn phải lớn hơn ${F(qNeed,2)} m³/s.`:'Q chạy máy và Q ống xả đã lớn hơn Q về hồ; về mặt cân bằng lưu lượng không cần thêm Q xả tràn để đạt điều kiện tổng xả lớn hơn Q về hồ.';
+    const cutText=qNeed>0?`Q xả tràn phải nhỏ hơn ${F(qNeed,2)} m³/s.`:'Không có giá trị Q xả tràn không âm nào thỏa điều kiện tổng xả nhỏ hơn Q về hồ với Q chạy máy và Q ống xả hiện tại; cần kiểm tra lại điều kiện/chế độ và số liệu.';
+    const currentTotal=calcDown;
+    const flowStatus=currentTotal>v.qIn?'Tổng xả hiện tại lớn hơn Q về hồ':currentTotal<v.qIn?'Tổng xả hiện tại nhỏ hơn Q về hồ':'Tổng xả hiện tại bằng Q về hồ';
+    out+=`<div class="card"><b>Kiểm tra cân bằng lưu lượng</b><div class="sub">Q chạy máy + Q ống xả + Q xả tràn tức thời = <b>${F(calcDown,2)} m³/s</b></div><div class="sub">So với Tổng Q về hạ du tại ThuyVan!G = <b>${F(v.qDown,2)} m³/s</b>; chênh lệch = <b>${F(delta,2)} m³/s</b>.</div><div class="sub">${flowStatus}. Q xả tràn dùng cho đánh giá lấy từ <b>DapTran!F</b>, không dùng ThuyVan!C vì đây là số liệu trung bình theo khoảng thời gian.</div></div>`;
+    out+=`<div class="card"><b>Các ngưỡng lưu lượng xả tràn tính toán theo từng điều kiện</b><div class="sub">Phần lưu lượng cần được đáp ứng bằng xả tràn được tính từ: Q xả tràn = Q tổng xả yêu cầu − Q chạy máy − Q ống xả.</div><div class="sub"><b>1. Khi chế độ yêu cầu hạ thấp mực nước hồ (Q tổng xả &gt; Q về hồ):</b> <b>${lowerText}</b></div><div class="sub"><b>2. Khi chế độ yêu cầu duy trì mực nước hồ (Q tổng xả trong khoảng ±10% Q về hồ):</b> Q xả tràn tham khảo nằm trong khoảng <b>${F(qMaintainLow,2)} đến ${F(qMaintainHigh,2)} m³/s</b>, sau khi xét Q chạy máy và Q ống xả.</div><div class="sub"><b>3. Khi chế độ yêu cầu giảm lũ (Q tổng xả &lt; Q về hồ):</b> <b>${cutText}</b> Đây chỉ là giới hạn bất đẳng thức, không phải lưu lượng mục tiêu.</div><div class="sub"><b>4. Khi cần đưa hồ trở lại mực nước giới hạn sau giảm lũ (Q tổng xả &gt; Q về hồ):</b> điều kiện toán học tương tự trường hợp 1.</div><div class="sub">Q xả tràn hiện tại đang là <b>${F(v.qSpill,2)} m³/s</b> (DapTran!F). Giá trị ngưỡng trên là kết quả tính toán theo điều kiện tổng lưu lượng, không phải lệnh mở cửa van.</div></div>`;
+  }
+  out+=`<div class="card"><b>Lưu ý khi kết luận chế độ vận hành</b><div class="sub">Các ngưỡng trên chỉ chuyển điều kiện tổng lưu lượng thành phần lưu lượng xả tràn còn lại. Dashboard không tự chọn chế độ chỉ từ một vài thông số tức thời. Việc xác định chế độ thực tế còn phải xét mực nước hồ và giới hạn theo đúng thời đoạn, mực nước trạm tham chiếu, lưu lượng đến hồ, bản tin dự báo/cấp báo động và quyết định điều hành của cơ quan có thẩm quyền. Không sử dụng kết quả này như lệnh điều khiển cửa van; phải đối chiếu quy trình vận hành hồ chứa và chỉ đạo điều hành hiện hành.</div></div>`;
   return out;
 }
 async function api(b){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pw:PWD,...b})}),j=await r.json();if(j.error)throw new Error(j.error=='server'?'server: '+j.detail:j.error);return j}
