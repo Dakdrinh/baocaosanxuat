@@ -76,14 +76,14 @@ function spillway(){
     const actual=Math.max(0,Math.min(12,v)),H=180,fill=H*actual/12,y=205-fill;
     return `<div class="gate-card">
       <div class="gate-name">${name}</div>
-      <svg viewBox="0 0 120 230" role="img" aria-label="${name}: ${F(v,2)} mét trên tối đa 12 mét">
+      <svg viewBox="0 0 120 230" role="img" aria-label="${name}: ${F(v,1)} mét trên tối đa 12 mét">
         <rect x="22" y="12" width="76" height="193" rx="3" fill="#c9cfd6" stroke="#8a939d" stroke-width="2"/>
         <rect x="25" y="${y}" width="70" height="${fill}" fill="#2f86d6"/>
         <line x1="18" y1="25" x2="102" y2="25" stroke="#8a939d" stroke-width="1.5"/>
         <line x1="18" y1="205" x2="102" y2="205" stroke="#8a939d" stroke-width="2"/>
         <text x="60" y="222" text-anchor="middle" font-size="11" fill="currentColor">0 – 12 m</text>
       </svg>
-      <div class="gate-value">${F(v,2)} m</div>
+      <div class="gate-value">${F(v,1)} m</div>
       <div class="gate-scale">Độ mở tối đa: 12 m</div>
     </div>`;
   };
