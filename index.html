@@ -175,6 +175,12 @@ function assessment(){
   .hv-list{list-style:none;padding:0;margin:5px 0 0}
   .hv-list li{display:flex;justify-content:space-between;gap:10px;padding:3px 4px;color:#233b5b;border-bottom:1px dashed #e2eaf3}
   .hv-list li:last-child{border-bottom:0}.hv-list b{color:#142b4e;white-space:nowrap}
+  .hv-alarm-levels{margin-top:13px;padding:10px 11px;background:#fff8eb;border:1px solid #f0d7a7;border-radius:9px;color:#704b12}
+  .hv-alarm-levels> b{display:block;font-size:12px;margin-bottom:8px;color:#704b12}
+  .hv-alarm-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  .hv-alarm-grid>div{background:#fff;border:1px solid #f2dfbd;border-radius:7px;padding:7px 5px;text-align:center}
+  .hv-alarm-grid span{display:block;font-size:11px;color:#795c2d}
+  .hv-alarm-grid strong{display:block;font-size:15px;color:#8a4b12;margin-top:3px;white-space:nowrap}
   .hv-total{margin-top:8px;background:#eaf3ff;border:1px solid #c4dcfa;border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;gap:8px;color:#17468b;font-weight:800}
   .hv-total b{font-size:16px;white-space:nowrap}
   .hv-diff{grid-column:2;background:#fff3f3;border:1px solid #f3c5c9;border-radius:9px;padding:9px 12px;color:#9e2431;font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -211,6 +217,14 @@ function assessment(){
       <section class="hv-card"><h3>THÔNG SỐ HẠ DU<br>TẠI TRẠM THỦY VĂN ${stationName.toUpperCase()}</h3>
         <div class="hv-time"><b>Thời điểm:</b> ${fmtTime(matched?latestTv:latestDt)}</div>
         <ul class="hv-list"><li><span>Mực nước hạ du:</span><b>${f(v.station,2)} m.</b></li></ul>
+        <div class="hv-alarm-levels">
+          <b>Mực nước báo động sông Trà Khúc</b>
+          <div class="hv-alarm-grid">
+            <div><span>Báo động I</span><strong>3,50 m</strong></div>
+            <div><span>Báo động II</span><strong>5,00 m</strong></div>
+            <div><span>Báo động III</span><strong>6,50 m</strong></div>
+          </div>
+        </div>
       </section>
       <div class="hv-diff"><span>Chênh lệch giữa Q về và Tổng Q về hạ du:</span><b>${diffText}</b></div>
       <section class="hv-card hv-gates"><h3>ĐỘ MỞ CÁC CỬA VAN CUNG</h3>
