@@ -138,48 +138,130 @@ async function loadForecast(){
     };
   }catch(e){const box=$('#forecastStatus');if(box)box.textContent='Không tải được trạng thái dự báo: '+errMsg(e);}
 }
+function simulationPanel(){
+  // Bo thong so gia lap da thong nhat; khong ghi de du lieu van hanh thuc te.
+  const sim={h:404,qIn:205,hStation:3.5,forecast:true,qSpill:0,qMachine:51.5,qOutlet:1.72};
+  const qTotal=sim.qSpill+sim.qMachine+sim.qOutlet;
+  const qSpillBoundary=sim.qIn-sim.qMachine-sim.qOutlet;
+  const qMaintainLow=Math.max(0,0.9*sim.qIn-sim.qMachine-sim.qOutlet);
+  const qMaintainHigh=Math.max(0,1.1*sim.qIn-sim.qMachine-sim.qOutlet);
+  const fmt=x=>F(x,2);
+  return `<h2>Mô phỏng đánh giá với bộ thông số mẫu</h2>
+  <div class="card" style="border:2px dashed var(--ac)">
+    <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap"><b>DỮ LIỆU GIẢ LẬP – KHÔNG PHẢI SỐ LIỆU THỰC TẾ</b><span class="badge" style="background:var(--ac);color:#fff;padding:4px 9px;border-radius:20px">Mô phỏng</span></div>
+    <div class="grid g3" style="margin-top:12px">
+      ${cardV('Mực nước hồ',sim.h,'m')}${cardV('Q về hồ',sim.qIn,'m³/s',2)}${cardV('H Trà Khúc',sim.hStation,'m')}
+      ${cardV('Q xả tràn hiện tại (DapTran!F)',sim.qSpill,'m³/s',2)}${cardV('Q chạy máy (ThuyVan!D)',sim.qMachine,'m³/s',2)}${cardV('Q ống xả (ThuyVan!E)',sim.qOutlet,'m³/s',2)}
+    </div>
+    <div class="sub" style="margin-top:8px">Dự báo mưa lớn: <b>${sim.forecast?'Có (giả lập)':'Không'}</b></div>
+  </div>
+  <div class="card"><b>1. Cân bằng lưu lượng hiện tại</b>
+    <div class="grid g3" style="margin-top:8px">${cardV('Tổng Q xả hiện tại',qTotal,'m³/s',2)}${cardV('Q về hồ',sim.qIn,'m³/s',2)}${cardV('Q về hồ − Tổng Q xả',sim.qIn-qTotal,'m³/s',2)}</div>
+    <p>Tổng Q xả = Q xả tràn hiện tại + Q chạy máy + Q ống xả = <b>${fmt(sim.qSpill)} + ${fmt(sim.qMachine)} + ${fmt(sim.qOutlet)} = ${fmt(qTotal)} m³/s</b>.</p>
+    <p>Q xả tràn hiện tại trong mô phỏng được lấy theo đúng quy ước từ <b>DapTran!F</b>; không sử dụng ThuyVan!C.</p>
+  </div>
+  <div class="card"><b>2. Đánh giá điều kiện và ngưỡng tính toán</b>
+    <p>Với H hồ = <b>404 m</b> (cao hơn khoảng mực nước tối thiểu phòng lũ 399–400 m áp dụng giai đoạn 05–31/12) và H Trà Khúc = <b>3,5 m</b> (thấp hơn 4,8 m), điều kiện tại điểm a khoản 1 Điều 8 là căn cứ xem xét <b>chế độ hạ thấp mực nước hồ</b>, nhưng phải xác nhận đầy đủ điều kiện thực tế và chỉ đạo điều hành.</p>
+    <div class="grid g2" style="margin-top:8px">${cardV('Ngưỡng Q xả tràn để Tổng Q xả = Q về hồ',qSpillBoundary,'m³/s',2)}${cardV('Q xả tràn hiện tại',sim.qSpill,'m³/s',2)}</div>
+    <p>Để tổng Q xả lớn hơn Q về hồ, điều kiện toán học là <b>Q xả tràn &gt; ${fmt(qSpillBoundary)} m³/s</b>. Đây là ngưỡng bất đẳng thức tính từ các lưu lượng giả lập, không phải lưu lượng mục tiêu hay lệnh mở cửa van.</p>
+    <p>Khoảng Q xả tràn tương ứng với điều kiện duy trì mực nước (tổng Q xả trong khoảng ±10% Q về hồ) là <b>${fmt(qMaintainLow)}–${fmt(qMaintainHigh)} m³/s</b>. Điều kiện giảm lũ (tổng Q xả nhỏ hơn Q về hồ) tương ứng Q xả tràn <b>&lt; ${fmt(qSpillBoundary)} m³/s</b>; quy định không ấn định một giá trị xả tràn mục tiêu cụ thể.</p>
+  </div>
+  <div class="card"><b>3. Kết luận mô phỏng</b>
+    <p>Với Q xả tràn hiện tại = 0 m³/s, tổng Q xả = <b>${fmt(qTotal)} m³/s</b>, thấp hơn Q về hồ <b>${fmt(sim.qIn)} m³/s</b> một lượng <b>${fmt(sim.qIn-qTotal)} m³/s</b>. Vì vậy, tại bộ thông số giả lập này, hồ đang có cân bằng lưu lượng theo hướng tích nước, chưa đáp ứng điều kiện tổng Q xả lớn hơn Q về hồ.</p>
+    <p><b>Thông tin dự báo mưa lớn đang bật trong mô phỏng</b>, nhưng cờ “Có dự báo” đơn lẻ không đủ để tự quyết định chế độ giảm lũ. Cần kiểm tra nội dung bản tin chính thức, thời hạn dự báo 24–48 giờ, cấp báo động, các điều kiện khác của Quyết định 2137 và chỉ đạo của cơ quan có thẩm quyền.</p>
+    <div class="sub">Chỉ dùng để kiểm tra cách trình bày và phép tính trên Dashboard. Không dùng bộ số liệu này để điều hành hồ hoặc điều khiển cửa van.</div>
+  </div>`;
+}
+
 function assessment(){
   const tv=R('ThuyVan'),dt=R('DapTran');
   const fmtTime=k=>k?`${k.slice(8,10)}/${k.slice(5,7)}/${k.slice(0,4)} ${k.slice(11,19)}`:'–';
-  if(!tv.length||!dt.length)return `<h2>Đánh giá vận hành theo Quyết định 2137/QĐ-TTg</h2><div class="card"><b>Chưa đủ dữ liệu</b><div class="sub">Thiếu dữ liệu ở sheet ${!tv.length?'ThuyVan':''}${!tv.length&&!dt.length?' và ':''}${!dt.length?'DapTran':''}. Chưa thực hiện đánh giá.</div></div>`;
-  const by=(a)=>{const m=new Map();a.forEach(r=>{const k=stampKey(r[0]);if(k)m.set(k,r)});return [...m.entries()].sort((x,y)=>x[0].localeCompare(y[0]))};
-  const ta=by(tv),da=by(dt),tm=ta.at(-1),dm=da.at(-1),tmap=new Map(ta),dmap=new Map(da),common=[...tmap.keys()].filter(k=>dmap.has(k)).sort();
-  const latestTv=tm?.[0]||'',latestDt=dm?.[0]||'',latestCommon=common.at(-1)||'';
-  const matched=latestTv&&latestDt&&latestTv===latestDt;
-  const rT=matched?tmap.get(latestTv):null,rD=matched?dmap.get(latestTv):null;
-  const station='TRA_KHUC';
-  const stationName=station==='TRA_KHUC'?'Trà Khúc':'Sơn Giang';
+  const by=a=>{const m=new Map();a.forEach(r=>{const k=stampKey(r[0]);if(k)m.set(k,r)});return [...m.entries()].sort((x,y)=>x[0].localeCompare(y[0]))};
+  const ta=by(tv),da=by(dt),tm=ta.at(-1),dm=da.at(-1),tmap=new Map(ta),dmap=new Map(da);
+  const latestTv=tm?.[0]||'',latestDt=dm?.[0]||'',latestCommon=[...tmap.keys()].filter(k=>dmap.has(k)).sort().at(-1)||'';
+  const matched=!!(latestTv&&latestDt&&latestTv===latestDt),rT=matched?tmap.get(latestTv):null,rD=matched?dmap.get(latestTv):null;
+  const station='TRA_KHUC',stationName=station==='TRA_KHUC'?'Trà Khúc':'Sơn Giang';
   const stationRaw=rD?(station==='TRA_KHUC'?rD[6]:rD[7]):null;
-  const stationOK=stationRaw!==''&&stationRaw!=null&&Number.isFinite(Number(String(stationRaw).replace(',','.')));
   const val=(r,i)=>r&&r[i]!==''&&r[i]!=null&&Number.isFinite(Number(String(r[i]).replace(',','.')))?N(r[i]):null;
-  const v={h:val(rT,1),qMachine:val(rT,3),qOutlet:val(rT,4),qIn:val(rT,5),qDown:val(rT,6),qSpill:val(rD,5),gates:[1,2,3,4].map(i=>val(rD,i)),station:stationOK?N(stationRaw):null};
-  const allRequired=[v.h,v.qMachine,v.qOutlet,v.qIn,v.qDown,v.qSpill,...v.gates].every(x=>x!==null);
-  const calcDown=allRequired?v.qMachine+v.qOutlet+v.qSpill:null;
-  const delta=calcDown!==null?calcDown-v.qDown:null;
-  const status=matched&&stationOK&&allRequired;
-  const statusHtml=matched?`<span class="badge" style="background:var(--g);color:#fff;padding:4px 9px;border-radius:20px">Đã khớp thời điểm</span>`:`<span class="badge" style="background:var(--o);color:#fff;padding:4px 9px;border-radius:20px">Chưa đồng bộ</span>`;
-  const cardV=(name,x,u,d=2)=>card(name,x===null?'–':F(x,d),u);
-  let out=`<h2>Đánh giá vận hành theo Quyết định 2137/QĐ-TTg</h2><div class="card"><div class="row" style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><b>Đồng bộ dữ liệu</b>${statusHtml}</div><div class="sub">Mốc mới nhất ThuyVan: ${fmtTime(latestTv)} · Mốc mới nhất DapTran: ${fmtTime(latestDt)}</div>`;
-  if(!matched)out+=`<p><b>Không đánh giá ở thời điểm này.</b> Hai sheet chưa có cùng mốc thời gian mới nhất. Mốc chung gần nhất: ${fmtTime(latestCommon)}. Hệ thống không dùng mốc cũ để ghép với dữ liệu mới.</p>`;
-  else out+=`<p><b>Thời điểm đánh giá: ${fmtTime(latestTv)}</b></p>`;
-  out+=`<div class="sub">Trạm tham chiếu đang cấu hình: <b>${stationName}</b>. Không tự chuyển sang trạm còn lại khi thiếu số liệu.</div></div>`;
-  if(!matched)return out+`<div class="card"><b>Chưa đủ dữ liệu đồng bộ</b><div class="sub">Chờ hai sheet cập nhật cùng thời điểm rồi hệ thống mới tiếp tục đánh giá.</div></div>`;
-  out+=`<div class="grid g3">${cardV('Mực nước hồ',v.h,'m')}${cardV('Q về hồ',v.qIn,'m³/s',1)}${cardV('Q xả tràn tức thời (DapTran!F)',v.qSpill,'m³/s',2)}${cardV('Q chạy máy',v.qMachine,'m³/s',2)}${cardV('Q ống xả',v.qOutlet,'m³/s',2)}${cardV('Tổng Q về hạ du',v.qDown,'m³/s',2)}${cardV('H Trà Khúc',val(rD,6),'m')}${cardV('H Sơn Giang',val(rD,7),'m')}</div>`;
-  out+=`<div class="card"><b>Độ mở cửa van tại ${fmtTime(latestTv)}</b><div class="sub">${v.gates.map((x,i)=>`CVC${i+1}: ${x===null?'–':F(x,1)+' m'}`).join(' · ')}</div></div>`;
-  if(!stationOK||!allRequired)out+=`<div class="card"><b>Chưa đủ dữ liệu để đánh giá</b><div class="sub">${!stationOK?'Thiếu mực nước trạm tham chiếu '+stationName+'. ':''}${!allRequired?'Một hoặc nhiều thông số vận hành bắt buộc đang trống hoặc không hợp lệ.':''} Không đưa ra nhận định chế độ hoặc lưu lượng xả đề xuất.</div></div>`;
-  else {
-    const qNeed=v.qIn-v.qMachine-v.qOutlet;
-    const qMaintainLow=Math.max(0,0.9*v.qIn-v.qMachine-v.qOutlet);
-    const qMaintainHigh=Math.max(0,1.1*v.qIn-v.qMachine-v.qOutlet);
-    const qBase=Math.max(0,qNeed);
-    const lowerText=qNeed>0?`Q xả tràn phải lớn hơn ${F(qNeed,2)} m³/s.`:'Q chạy máy và Q ống xả đã lớn hơn Q về hồ; về mặt cân bằng lưu lượng không cần thêm Q xả tràn để đạt điều kiện tổng xả lớn hơn Q về hồ.';
-    const cutText=qNeed>0?`Q xả tràn phải nhỏ hơn ${F(qNeed,2)} m³/s.`:'Không có giá trị Q xả tràn không âm nào thỏa điều kiện tổng xả nhỏ hơn Q về hồ với Q chạy máy và Q ống xả hiện tại; cần kiểm tra lại điều kiện/chế độ và số liệu.';
-    const currentTotal=calcDown;
-    const flowStatus=currentTotal>v.qIn?'Tổng xả hiện tại lớn hơn Q về hồ':currentTotal<v.qIn?'Tổng xả hiện tại nhỏ hơn Q về hồ':'Tổng xả hiện tại bằng Q về hồ';
-    out+=`<div class="card"><b>Kiểm tra cân bằng lưu lượng</b><div class="sub">Q chạy máy + Q ống xả + Q xả tràn tức thời = <b>${F(calcDown,2)} m³/s</b></div><div class="sub">So với Tổng Q về hạ du tại ThuyVan!G = <b>${F(v.qDown,2)} m³/s</b>; chênh lệch = <b>${F(delta,2)} m³/s</b>.</div><div class="sub">${flowStatus}. Q xả tràn dùng cho đánh giá lấy từ <b>DapTran!F</b>, không dùng ThuyVan!C vì đây là số liệu trung bình theo khoảng thời gian.</div></div>`;
-    out+=`<div class="card"><b>Các ngưỡng lưu lượng xả tràn tính toán theo từng điều kiện</b><div class="sub">Phần lưu lượng cần được đáp ứng bằng xả tràn được tính từ: Q xả tràn = Q tổng xả yêu cầu − Q chạy máy − Q ống xả.</div><div class="sub"><b>1. Khi chế độ yêu cầu hạ thấp mực nước hồ (Q tổng xả &gt; Q về hồ):</b> <b>${lowerText}</b></div><div class="sub"><b>2. Khi chế độ yêu cầu duy trì mực nước hồ (Q tổng xả trong khoảng ±10% Q về hồ):</b> Q xả tràn tham khảo nằm trong khoảng <b>${F(qMaintainLow,2)} đến ${F(qMaintainHigh,2)} m³/s</b>, sau khi xét Q chạy máy và Q ống xả.</div><div class="sub"><b>3. Khi chế độ yêu cầu giảm lũ (Q tổng xả &lt; Q về hồ):</b> <b>${cutText}</b> Đây chỉ là giới hạn bất đẳng thức, không phải lưu lượng mục tiêu.</div><div class="sub"><b>4. Khi cần đưa hồ trở lại mực nước giới hạn sau giảm lũ (Q tổng xả &gt; Q về hồ):</b> điều kiện toán học tương tự trường hợp 1.</div><div class="sub">Q xả tràn hiện tại đang là <b>${F(v.qSpill,2)} m³/s</b> (DapTran!F). Giá trị ngưỡng trên là kết quả tính toán theo điều kiện tổng lưu lượng, không phải lệnh mở cửa van.</div></div>`;
-  }
-  out+=`<div class="card"><b>Lưu ý khi kết luận chế độ vận hành</b><div class="sub">Các ngưỡng trên chỉ chuyển điều kiện tổng lưu lượng thành phần lưu lượng xả tràn còn lại. Dashboard không tự chọn chế độ chỉ từ một vài thông số tức thời. Việc xác định chế độ thực tế còn phải xét mực nước hồ và giới hạn theo đúng thời đoạn, mực nước trạm tham chiếu, lưu lượng đến hồ, bản tin dự báo/cấp báo động và quyết định điều hành của cơ quan có thẩm quyền. Không sử dụng kết quả này như lệnh điều khiển cửa van; phải đối chiếu quy trình vận hành hồ chứa và chỉ đạo điều hành hiện hành.</div></div>`;
+  const stationOK=stationRaw!==''&&stationRaw!=null&&Number.isFinite(Number(String(stationRaw).replace(',','.')));
+  const v={h:val(rT,1),qMachine:val(rT,3),qOutlet:val(rT,4),qIn:val(rT,5),qDownSheet:val(rT,6),qSpill:val(rD,5),gates:[1,2,3,4].map(i=>val(rD,i)),hTra:val(rD,6),hSon:val(rD,7),station:stationOK?N(stationRaw):null};
+  const required=[v.h,v.qMachine,v.qOutlet,v.qIn,v.qSpill,...v.gates].every(x=>x!==null);
+  const calcDown=required?v.qMachine+v.qOutlet+v.qSpill:null;
+  const delta=calcDown!==null&&v.qDownSheet!==null?calcDown-v.qDownSheet:null;
+  const status=matched&&stationOK&&required;
+  const f=(x,d=2)=>x===null||x===undefined?'–':F(x,d);
+  const metric=(label,value,unit,cls='')=>`<div class="hydro-metric ${cls}"><div>${label}</div><strong>${value}</strong><small>${unit}</small></div>`;
+  const badge=matched?`<span class="hydro-pill ok">● Đã khớp thời điểm</span>`:`<span class="hydro-pill warn">● Chưa đồng bộ</span>`;
+  let out=`<style>
+  .hydro-wrap{color:var(--tx);font-size:14px}.hydro-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0 14px}
+  .hydro-head h2{margin:0}.hydro-meta{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin-bottom:12px}
+  .hydro-pill{border-radius:20px;padding:5px 10px;font-size:12px;font-weight:700}.hydro-pill.ok{background:#168b55;color:white}.hydro-pill.warn{background:#c87912;color:white}
+  .hydro-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:10px 0 14px}
+  .hydro-metric{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;min-height:76px}
+  .hydro-metric div{font-size:12px;color:var(--muted);margin-bottom:7px}.hydro-metric strong{font-size:23px;letter-spacing:-.4px;color:var(--tx)}.hydro-metric small{font-size:12px;color:var(--muted);margin-left:5px}
+  .hydro-grid{display:grid;grid-template-columns:minmax(250px,.85fr) minmax(400px,1.7fr);gap:14px;align-items:stretch}
+  .hydro-card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+  .hydro-card h3{margin:0 0 10px;font-size:17px}.hydro-row{display:flex;justify-content:space-between;gap:10px;padding:8px 2px;border-bottom:1px solid var(--bd)}
+  .hydro-row:last-child{border-bottom:0}.hydro-row b{white-space:nowrap}.hydro-total{background:#e8f1ff;color:#103b91;border-radius:9px;padding:10px;margin:8px 0;font-weight:800}
+  .hydro-diff{background:#fff0f1;color:#b42335;border-radius:9px;padding:10px;font-weight:800}
+  .hydro-advice{border:1.5px solid #e8a51c;background:linear-gradient(135deg,#fff9e8,#fff);border-radius:15px;padding:16px}
+  .hydro-advice h3{font-size:22px;color:#18345e;margin:8px 0}.hydro-advice .lead{font-size:13px;color:#46556d}
+  .hydro-threshold{background:#eaffdf;border:1px solid #b6e5a4;border-radius:12px;padding:13px;text-align:center;color:#17652b;margin:8px 0}
+  .hydro-threshold strong{display:block;font-size:24px;margin-top:5px}
+  .hydro-note{background:#eef6ff;border-radius:10px;padding:11px 13px;margin-top:10px;color:#183b70;font-size:13px;line-height:1.5}
+  .hydro-alert{background:#fff1f0;border:1px solid #ffc5bd;color:#a32218;border-radius:10px;padding:11px 13px;margin-top:10px;line-height:1.45}
+  .hydro-chart{display:flex;align-items:flex-end;gap:12px;height:165px;padding:12px 6px 0;border-bottom:1px solid var(--bd)}
+  .hydro-barbox{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;min-width:0}
+  .hydro-bar{width:min(46px,75%);border-radius:7px 7px 0 0;min-height:2px;background:#2782e8}
+  .hydro-bar.green{background:#35bd70}.hydro-bar.pink{background:#df5c91}.hydro-bar.purple{background:#8058d6}.hydro-bar.blue{background:#1787d4}
+  .hydro-barbox b{font-size:12px}.hydro-barbox small{text-align:center;font-size:11px;color:var(--muted);min-height:27px}
+  .hydro-eq{display:flex;align-items:center;justify-content:space-around;gap:8px;flex-wrap:wrap;background:#edf5ff;border:1px solid #a8c9fa;border-radius:12px;padding:10px;margin-top:12px}
+  .hydro-eq span{background:white;border:1px solid var(--bd);border-radius:8px;padding:8px;text-align:center;min-width:85px}.hydro-eq b{font-size:18px}
+  @media(max-width:850px){.hydro-grid{grid-template-columns:1fr}.hydro-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.hydro-advice h3{font-size:19px}}
+  </style><div class="hydro-wrap"><div class="hydro-head"><h2>Đánh giá vận hành theo Quyết định 2137/QĐ-TTg</h2>${badge}</div>
+  <div class="hydro-meta"><b>Đồng bộ dữ liệu</b><div class="sub">Mốc mới nhất ThuyVan: ${fmtTime(latestTv)} · Mốc mới nhất DapTran: ${fmtTime(latestDt)}</div>
+  <div class="sub"><b>Thời điểm đánh giá:</b> ${matched?fmtTime(latestTv):'Chưa có mốc đồng bộ mới nhất'} · Trạm tham chiếu: <b>${stationName}</b>. Không tự chuyển sang trạm còn lại khi thiếu số liệu.</div>
+  ${!matched?`<div class="hydro-alert">Hai sheet chưa có cùng mốc thời gian mới nhất. Mốc chung gần nhất: ${fmtTime(latestCommon)}. Hệ thống không ghép số liệu khác thời điểm.</div>`:''}</div>`;
+  if(!matched)return out+`<div class="hydro-card"><b>Chưa đủ dữ liệu đồng bộ để đánh giá.</b> Vui lòng chờ ThuyVan và DapTran có cùng thời điểm cập nhật.</div></div>`;
+  out+=`<div class="hydro-metrics">
+    ${metric('Mực nước hồ',f(v.h),'m')}${metric('Q về hồ',f(v.qIn),'m³/s')}${metric('Q xả tràn hiện tại · DapTran!F',f(v.qSpill),'m³/s','')}
+    ${metric('Q chạy máy',f(v.qMachine),'m³/s')}${metric('Q ống xả',f(v.qOutlet),'m³/s')}${metric('Tổng Q về hạ du',f(calcDown),'m³/s','')}
+    ${metric('H Trà Khúc',f(v.hTra),'m')}${metric('H Sơn Giang',f(v.hSon),'m')}
+  </div>`;
+  if(!status)return out+`<div class="hydro-card"><b>Chưa đủ dữ liệu để đánh giá</b><div class="sub">${!stationOK?'Thiếu mực nước trạm tham chiếu '+stationName+'. ':''}${!required?'Một hoặc nhiều thông số bắt buộc đang trống hoặc không hợp lệ.':''} Không đưa ra nhận định chế độ hoặc ngưỡng tính toán.</div></div></div>`;
+  const qNeed=v.qIn-v.qMachine-v.qOutlet;
+  const qMaintainLow=Math.max(0,.9*v.qIn-v.qMachine-v.qOutlet),qMaintainHigh=Math.max(0,1.1*v.qIn-v.qMachine-v.qOutlet);
+  const lowerText=qNeed>0?`Q xả tràn cần lớn hơn ${f(qNeed)} m³/s để tổng Q về hạ du lớn hơn Q về hồ.`:'Q chạy máy và Q ống xả hiện tại đã lớn hơn Q về hồ; về mặt cân bằng không cần thêm Q xả tràn để đạt điều kiện tổng xả lớn hơn Q về hồ.';
+  const cutText=qNeed>0?`Q xả tràn phải nhỏ hơn ${f(qNeed)} m³/s để tổng Q về hạ du nhỏ hơn Q về hồ.`:'Không có giá trị Q xả tràn không âm nào thỏa điều kiện tổng xả nhỏ hơn Q về hồ với Q máy và Q ống xả hiện tại.';
+  const flowStatus=calcDown>v.qIn?'Tổng Q về hạ du lớn hơn Q về hồ':calcDown<v.qIn?'Tổng Q về hạ du nhỏ hơn Q về hồ':'Tổng Q về hạ du bằng Q về hồ';
+  const maxBar=Math.max(v.qIn,calcDown,v.qMachine,v.qOutlet,v.qSpill,1);
+  const bars=[['Q về hồ',v.qIn,''],['Q máy',v.qMachine,'green'],['Q ống xả',v.qOutlet,'purple'],['Q tràn',v.qSpill,'pink'],['Tổng Q hạ du',calcDown,'blue']];
+  out+=`<div class="hydro-grid"><div>
+    <div class="hydro-card"><h3>💧 Cân bằng lưu lượng</h3>
+      <div class="hydro-row"><span>Q về hồ</span><b>${f(v.qIn)} m³/s</b></div>
+      <div class="hydro-row"><span>Q chạy máy</span><b>${f(v.qMachine)} m³/s</b></div>
+      <div class="hydro-row"><span>Q ống xả</span><b>${f(v.qOutlet)} m³/s</b></div>
+      <div class="hydro-row"><span>Q xả tràn hiện tại</span><b>${f(v.qSpill)} m³/s</b></div>
+      <div class="hydro-total">Tổng Q về hạ du <span style="float:right">${f(calcDown)} m³/s</span><div class="sub">(Q máy + Q tràn + Q ống xả)</div></div>
+      <div class="hydro-diff">Chênh lệch (Q về hồ − Tổng Q hạ du)<span style="float:right">${f(v.qIn-calcDown)} m³/s</span></div>
+      <div class="sub" style="margin-top:8px">Đối chiếu ThuyVan!G: ${f(v.qDownSheet)} m³/s · Sai khác với tổng tự tính: ${f(delta)} m³/s.</div>
+    </div>
+    <div class="hydro-card"><h3>📊 Biểu đồ cân bằng lưu lượng</h3><div class="hydro-chart">${bars.map(([n,x,c])=>`<div class="hydro-barbox"><b>${f(x)}</b><div class="hydro-bar ${c}" style="height:${Math.max(2,x/maxBar*112)}px"></div><small>${n}</small></div>`).join('')}</div><div class="sub">Đơn vị: m³/s</div></div>
+  </div>
+  <div class="hydro-advice"><div class="hydro-pill" style="background:#ffe39a;color:#865000;display:inline-block">⚙ Gợi ý tình huống vận hành</div>
+    <h3>ĐIỀU KIỆN CÂN BẰNG LƯU LƯỢNG</h3><div class="lead">Đánh giá theo dữ liệu cùng thời điểm và các điều kiện tại Quyết định 2137/QĐ-TTg.</div>
+    <div class="hydro-card" style="margin-top:12px;background:rgba(255,255,255,.8)"><b>✓ Căn cứ số liệu hiện tại</b>
+      <div class="sub">• Mực nước hồ: ${f(v.h)} m.</div><div class="sub">• H ${stationName}: ${f(v.station)} m.</div>
+      <div class="sub">• Q về hồ: ${f(v.qIn)} m³/s.</div><div class="sub">• Tổng Q về hạ du: ${f(calcDown)} m³/s.</div>
+      <div class="sub">• ${flowStatus}.</div><div class="sub">• Độ mở cửa van: ${v.gates.map((x,i)=>`CVC${i+1} ${f(x,1)} m`).join(' · ')}.</div>
+    </div>
+    <div class="hydro-threshold"><b>Ngưỡng xả tràn tính theo điều kiện tổng Q hạ du = Q về hồ</b><strong>${qNeed>0?'Q xả tràn > '+f(qNeed)+' m³/s':'Không cần xả tràn thêm để đạt Q hạ du > Q về hồ'}</strong></div>
+    <div class="hydro-note"><b>Cách tính:</b><br>Q xả tràn = Q tổng xả yêu cầu − Q chạy máy − Q ống xả<br>= ${f(v.qIn)} − ${f(v.qMachine)} − ${f(v.qOutlet)} = ${f(qNeed)} m³/s.<br><br><b>Điều kiện duy trì mực nước (±10% Q về hồ):</b> Q xả tràn tham khảo ${f(qMaintainLow)}–${f(qMaintainHigh)} m³/s sau khi xét Q máy và Q ống xả.<br><b>Điều kiện giảm lũ:</b> ${cutText}</div>
+    <div class="hydro-alert"><b>⚠ Cảnh báo cân bằng:</b> ${flowStatus}. ${calcDown<v.qIn?'Hồ có xu hướng tích nước theo cân bằng lưu lượng hiện tại.':'Cần tiếp tục đối chiếu điều kiện vận hành và diễn biến thủy văn.'}</div>
+    <div class="hydro-note"><b>Lưu ý:</b> Q xả tràn hiện tại luôn lấy từ <b>DapTran!F</b>, không dùng ThuyVan!C. Ngưỡng trên chỉ là kết quả tính toán điều kiện lưu lượng, không phải lệnh mở cửa van. Dashboard không tự chọn chế độ vận hành chỉ từ các thông số tức thời; phải xét đầy đủ mực nước, thời đoạn, dự báo, trạm tham chiếu và chỉ đạo của cấp có thẩm quyền.</div>
+    <div class="hydro-eq"><b>Tổng Q về hạ du =</b><span>Q máy<br><b>${f(v.qMachine)}</b></span><b>+</b><span>Q tràn<br><b>${f(v.qSpill)}</b></span><b>+</b><span>Q ống xả<br><b>${f(v.qOutlet)}</b></span><b>= ${f(calcDown)} m³/s</b></div>
+  </div></div>
+  <div class="hydro-card"><b>Lưu ý khi kết luận chế độ vận hành</b><div class="sub">Các ngưỡng trên chỉ chuyển điều kiện tổng lưu lượng thành phần lưu lượng xả tràn còn lại. Dashboard không tự chọn chế độ chỉ từ một vài thông số tức thời. Việc xác định chế độ thực tế còn phải xét giới hạn mực nước hồ theo thời đoạn, mực nước trạm tham chiếu, lưu lượng đến hồ, bản tin dự báo/cấp báo động và quyết định điều hành của cơ quan có thẩm quyền. Không sử dụng kết quả này như lệnh điều khiển cửa van; phải đối chiếu quy trình vận hành hồ chứa và chỉ đạo điều hành hiện hành.</div></div></div>`;
   return out;
 }
 async function api(b){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pw:PWD,...b})}),j=await r.json();if(j.error)throw new Error(j.error=='server'?'server: '+j.detail:j.error);return j}
@@ -194,7 +276,7 @@ function initSL(){const a=R('SanLuongDien'),d0=String((last(a)||[])[0]||'').slic
 const views={
 'tong-quan':['Tổng quan',['staff','leader'],()=>{const dv=R('ThuyVanNgay'),L1=ROLE=='leader',z=L1?last(R('SanLuongDien')):null,d0=String(z?z[0]:(last(dv)||[])[0]||''),y=dv.find(r=>String(r[0]).slice(0,10)==d0.slice(0,10))||last(dv)||[];let s=srch('Tra cứu theo ngày','sd','sb')+'<div id="sres"></div>'+`<h2>Báo cáo vận hành ngày ${d0?D(d0):''}</h2>`;if(L1&&z){const pc=N(z[5])/plan()*100;s+=`<div class="grid g3">${card('Sản lượng ngày (thương mại)',F(N(z[3])),'MWh')}${card('Lũy kế tháng',F(N(z[4])),'MWh')}${card('Lũy kế năm',F(N(z[5])),'MWh','<div class="sub">đạt '+F(pc,1)+'% kế hoạch năm</div>')}</div>`}return s+`<div class="grid g4">${card('Mực nước hồ cuối ngày',F(N(y[1]),2),'m')}${card('Q về TB ngày',F(N(y[2]),1),'m³/s')}${card('Q chạy máy TB ngày',F(N(y[3]),1),'m³/s')}${card('Q xả tràn TB ngày',F(N(y[5]),1),'m³/s')}</div>`+(L1?`<h2>Biểu đồ sản lượng thương mại (MWh)</h2>${cv('a1')}`:'')+`<h2>Q về hồ và Q chạy máy hôm nay (m³/s)</h2>${cv('a2')}`},()=>{initDay();const hd=hday();if(ROLE=='leader')ch('a1','bar',R('SanLuongDien').slice(-30).map(r=>DM(r[0])),[{label:'Thương mại',data:R('SanLuongDien').slice(-30).map(r=>N(r[3]))}]);ch('a2','line',hd.map(x=>x.t.slice(11,16)),[{label:'Q về',data:hd.map(x=>x.qv)},{label:'Q chạy máy',data:hd.map(x=>x.qm)}],hd.length<4?3:0)}],
 'san-luong':['Sản lượng',['leader'],()=>{const a=R('SanLuongDien'),z=last(a)||[],pl=plan(),y=N(z[5]),pc=y/pl*100;return`<h2>Tra cứu sản lượng theo ngày</h2>${srch('Chọn ngày cần tra cứu','sld','slb')}<div id="slres"></div><h2>Sản lượng ngày ${D(z[0]||'0000-00-00')}</h2><div class="grid">${card('Đầu cực',F(N(z[1])),'MWh')}${card('Trạm 110kV',F(N(z[2])),'MWh')}${card('Thương mại',F(N(z[3])),'MWh')}</div><div class="grid">${card('Lũy kế tháng',F(N(z[4])),'MWh')}${card('Lũy kế năm',F(y),'MWh')}${card('Từ khi vận hành',F(N(z[6])),'MWh')}</div><h2>Mức độ hoàn thành chỉ tiêu năm</h2><div class="card"><div class="bar"><i style="width:${Math.min(100,pc)}%"></i></div><div class="sub">${F(y)} / ${F(pl)} MWh, đạt ${F(pc,1)}%${pc>=100?', vượt kế hoạch '+F(y-pl)+' MWh':', còn thiếu '+F(pl-y)+' MWh'}</div></div><h2>Sản lượng ngày (MWh)</h2>${cv('b1')}<h2>Số liệu chi tiết</h2>${tbl(['Ngày','Đầu cực','Trạm 110kV','Thương mại','Lũy kế tháng','Lũy kế năm','Từ khi vận hành'],a.slice(-10).reverse().map(r=>[D(r[0]),F(N(r[1])),F(N(r[2])),F(N(r[3])),F(N(r[4])),F(N(r[5])),F(N(r[6]))]))}`},()=>{initSL();const a=R('SanLuongDien').slice(-30);ch('b1','bar',a.map(r=>DM(r[0])),[{label:'Đầu cực',data:a.map(r=>N(r[1]))},{label:'110kV',data:a.map(r=>N(r[2]))},{label:'Thương mại',data:a.map(r=>N(r[3]))}])}],
-'thuy-van':['Thuỷ văn',['staff','leader'],()=>{const hd=hday();if(!hd.length)return'<p>Chưa có số liệu thuỷ văn hồ chứa.</p>'+spillway()+forecastPanel()+assessment();const L=last(hd);return`<h2>Tình hình hồ lúc ${TH(L.t)}</h2><div class="card">${dam(L.h,[L.qv,L.qm,L.qt,L.qo],L.pc)}</div>`+spillway()+forecastPanel()+assessment()+`<h2>Số liệu từ ${TH(hd[0].t)} đến ${TH(L.t)}</h2>${tbl(['Thời gian','Mực nước hồ (m)','Q về hồ (m³/s)','Q chạy máy (m³/s)','Q xả tràn (m³/s)','Q ống xả (m³/s)','Dung tích còn trống (triệu m³)','Dung tích toàn bộ (triệu m³)','Dung tích hữu ích (triệu m³)','Tỉ lệ so với MNDBT 410m (%)'],hd.slice().reverse().map(x=>[T(x.t),F(x.h,2),F(x.qv,1),F(x.qm,1),F(x.qt,1),F(x.qo,2),F(x.vt/1e6,2),F(x.vn/1e6,2),F(x.vh/1e6,2),F(x.pc,2)]))}`},()=>loadForecast()],
+'thuy-van':['Thuỷ văn',['staff','leader'],()=>{const hd=hday();if(!hd.length)return'<p>Chưa có số liệu thuỷ văn hồ chứa.</p>'+spillway()+forecastPanel()+assessment()+simulationPanel();const L=last(hd);return`<h2>Tình hình hồ lúc ${TH(L.t)}</h2><div class="card">${dam(L.h,[L.qv,L.qm,L.qt,L.qo],L.pc)}</div>`+spillway()+forecastPanel()+assessment()+simulationPanel()+`<h2>Số liệu từ ${TH(hd[0].t)} đến ${TH(L.t)}</h2>${tbl(['Thời gian','Mực nước hồ (m)','Q về hồ (m³/s)','Q chạy máy (m³/s)','Q xả tràn (m³/s)','Q ống xả (m³/s)','Dung tích còn trống (triệu m³)','Dung tích toàn bộ (triệu m³)','Dung tích hữu ích (triệu m³)','Tỉ lệ so với MNDBT 410m (%)'],hd.slice().reverse().map(x=>[T(x.t),F(x.h,2),F(x.qv,1),F(x.qm,1),F(x.qt,1),F(x.qo,2),F(x.vt/1e6,2),F(x.vn/1e6,2),F(x.vh/1e6,2),F(x.pc,2)]))}`},()=>loadForecast()],
 'tb-ngay':['Thủy văn TB ngày',['staff','leader'],()=>{const a=R('ThuyVanNgay'),z=last(a);if(!z)return'<p>Chưa có số liệu.</p>';return`<h2>Ngày tính trung bình: ${D(z[0])}</h2><div class="grid">${card('Q về TB ngày',F(N(z[2]),1),'m³/s')}${card('Q chạy máy TB ngày',F(N(z[3]),1),'m³/s')}${card('Q xả tràn TB ngày',F(N(z[5]),1),'m³/s')}${card('Mực nước cuối ngày',F(N(z[1]),2),'m')}</div><h2>10 ngày gần nhất</h2>${tbl(['Ngày','Q về TB (m³/s)','Q chạy máy TB (m³/s)','Q xả tràn TB (m³/s)','Mực nước cuối ngày (m)'],a.slice(-10).reverse().map(r=>[D(r[0]),F(N(r[2]),1),F(N(r[3]),1),F(N(r[5]),1),F(N(r[1]),2)]))}`},()=>{}],
 'qc':['Sản lượng hợp đồng',['leader'],()=>{const a=R('SanLuongDienHopDong');return srch('Tra cứu theo ngày','qd','qb')+`<div class="grid" id="qk"></div><h2>Sản lượng hợp đồng theo chu kỳ 30 phút (MWh)</h2>${tbl(['Ngày','Tổng ngày',...Array.from({length:48},(_,i)=>'Chu kỳ '+(i+1))],a.map(r=>[D(r[0]),F(N(r[1])),...r.slice(2,50).map(x=>x===''?'–':F(N(x)))]))}<h2>Qc theo ngày trong tháng (MWh)</h2>${cv('e2')}`},()=>{const a=R('SanLuongDienHopDong'),td=ymd(new Date());$('#qd').value=SR.qc?SR.qc.body.date:(a.some(r=>r[0].slice(0,10)==td)?td:a.length?a[0][0].slice(0,10):td);$('#qb').onclick=()=>run('qc',{act:'qc',date:$('#qd').value},'qk',rQc);if(SR.qc)rQc(SR.qc.j,SR.qc.body);else{const d=$('#qd').value,r=a.find(x=>x[0].slice(0,10)==d);rQc({day:r?r[1]:null,month:a.length?sum(a.map(x=>N(x[1]))):null},{date:d})}if(a.length)ch('e2','bar',a.map(r=>r[0].slice(8,10)),[{label:'Qc ngày',data:a.map(r=>N(r[1]))}])}],
 'thi-truong':['Thị trường điện',['leader'],()=>{const a=MK();if(!a.length)return'<p>Chưa có số liệu.</p>';const d=last(a)[0].slice(0,10),b=a.filter(r=>r[0].slice(0,10)==d),z=last(b),nm=['Miền Bắc','Miền Trung','Miền Nam','Hệ thống'];return`<div class="grid">${nm.map((n,i)=>card('Giá biên '+n,F(N(z[i+1]),1),'đ/kWh','<div class="sub">lúc '+z[0].slice(11,16)+'</div>')).join('')}</div><h2>Giá biên ngày ${D(d)} (đ/kWh)</h2>${cv('f1')}<h2>Số liệu chi tiết (mới nhất ở trên)</h2>${tbl(['Thời điểm',...nm.map(n=>n+' (đ/kWh)')],b.slice().reverse().map(r=>[T(r[0]),...[1,2,3,4].map(i=>F(N(r[i]),1))]))}`},()=>{const a=MK();if(!a.length)return;const d=last(a)[0].slice(0,10),b=a.filter(r=>r[0].slice(0,10)==d);ch('f1','line',b.map(r=>r[0].slice(11,16)),['Miền Bắc','Miền Trung','Miền Nam','Hệ thống'].map((n,i)=>({label:n,data:b.map(r=>N(r[i+1]))})),b.length<4?3:0)}],
