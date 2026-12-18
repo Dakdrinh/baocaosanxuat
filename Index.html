@@ -248,10 +248,12 @@ function assessment(){
   const val=(r,i)=>r&&r[i]!==''&&r[i]!=null&&Number.isFinite(Number(String(r[i]).replace(',','.')))?N(r[i]):null;
   const stationOK=stationRaw!==''&&stationRaw!=null&&Number.isFinite(Number(String(stationRaw).replace(',','.')));
   const v={h:val(rT,1),qMachine:val(rT,3),qOutlet:val(rT,4),qIn:val(rT,5),qDownSheet:val(rT,6),qSpill:val(rD,5),gates:[1,2,3,4].map(i=>val(rD,i)),hTra:val(rD,6),hSon:val(rD,7),station:stationOK?N(stationRaw):null};
-  const required=[v.h,v.qMachine,v.qOutlet,v.qIn,v.qSpill,...v.gates].every(x=>x!==null);
-  const calcDown=required?v.qMachine+v.qOutlet+v.qSpill:null;
-  // Chênh lệch cân bằng tức thời phải so sánh Q về hồ với tổng Q thực tế về hạ du; không dùng cột Q hạ du lưu sẵn trên ThuyVan.
-  const delta=calcDown!==null&&v.qIn!==null?v.qIn-calcDown:null;
+  // Tính tổng Q hạ du và chênh lệch độc lập với độ mở cửa van.
+  // Các giá trị Q được lấy từ đúng dòng ThuyVan/DapTran đã khớp thời điểm.
+  const flowReady=[v.qMachine,v.qOutlet,v.qSpill].every(x=>x!==null&&Number.isFinite(x));
+  const calcDown=flowReady?(Number(v.qMachine)+Number(v.qOutlet)+Number(v.qSpill)):null;
+  const delta=(calcDown!==null&&v.qIn!==null&&Number.isFinite(v.qIn))
+    ? Number((Number(v.qIn)-calcDown).toFixed(2)) : null;
   const f=(x,d=2)=>x===null||x===undefined?'–':F(x,d);
   // Các ngưỡng báo động tại trạm thủy văn Trà Khúc theo cấu hình người dùng cung cấp.
   const alarmLevels=[{name:'Báo động I',level:3.5},{name:'Báo động II',level:5.0},{name:'Báo động III',level:6.5}];
