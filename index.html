@@ -108,13 +108,19 @@ function stampKey(v){
 }
 
 function forecastPanel(){
+  const latestStamp=a=>a.map(r=>stampKey(r[0])).filter(Boolean).sort().at(-1)||'';
+  const latestTv=latestStamp(R('ThuyVan')),latestDt=latestStamp(R('DapTran'));
+  const syncBadge=latestTv&&latestDt&&latestTv===latestDt
+    ?'<span class="hv-pill hv-good">Đã khớp thời điểm</span>'
+    :'<span class="hv-pill hv-warn">Chưa đồng bộ</span>';
   return `<h2>Dự báo mưa lớn trong 24–48 giờ</h2><div class="card">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px">${syncBadge}</div>
     <div id="forecastStatus" class="sub">Đang tải trạng thái dự báo…</div>
     ${ROLE==='leader'?`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
       <label style="display:flex;gap:8px;align-items:center"><input id="forecastOn" type="checkbox"> Có dự báo mưa lớn</label>
       <input id="forecastBulletin" type="text" placeholder="Số hiệu bản tin" style="flex:1;min-width:180px;max-width:320px;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx)">
       <button class="btn" id="forecastSave">Cập nhật</button>
-    </div><div class="sub" style="margin-top:7px">Chỉ Trưởng ca/Leader được thay đổi trạng thái. Mỗi lần cập nhật đều được lưu lịch sử.</div>`:''}
+    </div>`:''}
   </div>`;
 }
 function renderForecast(s){
@@ -215,7 +221,6 @@ function assessment(){
   @media(max-width:760px){.hv-grid{grid-template-columns:1fr}.hv-diff{grid-column:1}}
   </style>`;
   let out=css+`<div class="hv-layout">
-    <div class="hv-forecast"><div><strong>Dự báo mưa lớn trong 24–48 giờ tới</strong><div class="hv-sync">Trạng thái và số hiệu bản tin được cập nhật tại mục Dự báo mưa lớn.</div></div>${badge}</div>
     <div class="hv-grid">
       <section class="hv-card"><h3>THÔNG SỐ HỒ CHỨA</h3>
         <div class="hv-time"><b>Thời điểm:</b> ${fmtTime(matched?latestTv:latestTv||latestDt)}</div>
