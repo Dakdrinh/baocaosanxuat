@@ -121,6 +121,14 @@ function forecastPanel(){
       <input id="forecastBulletin" type="text" placeholder="Số hiệu bản tin" style="flex:1;min-width:180px;max-width:320px;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx)">
       <button class="btn" id="forecastSave">Cập nhật</button>
     </div>`:''}
+  </div>
+  <h2 style="margin-top:18px">Cho phép tích nước cuối mùa lũ</h2><div class="card">
+    <div id="storageStatus" class="sub">Đang tải trạng thái cho phép tích nước…</div>
+    ${ROLE==='leader'?`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
+      <label style="display:flex;gap:8px;align-items:center"><input id="storageOn" type="checkbox"> Cho phép tích nước cuối mùa lũ</label>
+      <input id="storageBulletin" type="text" placeholder="Số hiệu văn bản / thông báo" style="flex:1;min-width:180px;max-width:320px;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx)">
+      <button class="btn" id="storageSave">Cập nhật</button>
+    </div>`:''}
   </div>`;
 }
 function renderForecast(s){
@@ -144,6 +152,29 @@ async function loadForecast(){
     };
   }catch(e){const box=$('#forecastStatus');if(box)box.textContent='Không tải được trạng thái dự báo: '+errMsg(e);}
 }
+function renderStoragePermission(s){
+  const box=$('#storageStatus'); if(!box)return;
+  const state=s.enabled
+    ?'<b style="color:var(--g)">ĐÃ CẬP NHẬT CHO PHÉP TÍCH NƯỚC CUỐI MÙA LŨ</b>'
+    :'<b style="color:var(--o)">CHƯA BẬT TRẠNG THÁI CHO PHÉP TÍCH NƯỚC</b>';
+  box.innerHTML=state+(s.bulletin?`<div>Số hiệu văn bản: <b>${esc(s.bulletin)}</b></div>`:'')+(s.updated?`<div>Thời điểm cập nhật: ${esc(s.updated)}</div>`:'')+(s.updater?`<div>Người cập nhật: ${esc(s.updater)}</div>`:'');
+  const toggle=$('#storageOn'), bulletin=$('#storageBulletin');
+  if(toggle){toggle.checked=!!s.enabled;bulletin.value=s.bulletin||'';}
+}
+async function loadStoragePermission(){
+  try{
+    const s=await api({act:'tichnuoc_get'}); renderStoragePermission(s);
+    const save=$('#storageSave');
+    if(save)save.onclick=async()=>{
+      const enabled=$('#storageOn').checked, bulletin=$('#storageBulletin').value.trim();
+      if(enabled&&!bulletin){alert('Bạn hãy nhập số hiệu văn bản hoặc thông báo trước khi bật cho phép tích nước.');return;}
+      save.disabled=true;save.textContent='Đang cập nhật…';
+      try{const r=await api({act:'tichnuoc_set',enabled:enabled,bulletin:bulletin});renderStoragePermission(r);alert('Đã cập nhật trạng thái cho phép tích nước cuối mùa lũ.');}
+      catch(e){alert(errMsg(e));}
+      finally{save.disabled=false;save.textContent='Cập nhật';}
+    };
+  }catch(e){const box=$('#storageStatus');if(box)box.textContent='Không tải được trạng thái tích nước: '+errMsg(e);}
+}
 function assessment(){
   const tv=R('ThuyVan'),dt=R('DapTran');
   const fmtTime=k=>k?`${k.slice(8,10)}/${k.slice(5,7)}/${k.slice(0,4)} ${k.slice(11,19)}`:'–';
@@ -166,8 +197,30 @@ function assessment(){
   const nearestAlarm=stationOK?alarmLevels.reduce((best,a)=>Math.abs(v.station-a.level)<Math.abs(v.station-best.level)?a:best,alarmLevels[0]):null;
   const alarmHtml=alarmChartHtml+(stationOK?(()=>{const diff=v.station-nearestAlarm.level,eps=1e-9;const alarmShort=nearestAlarm.name.replace(/^Báo động\\s*/,'BĐ');const phrase=Math.abs(diff)<eps?`bằng với ${alarmShort}`:diff>0?`cao hơn ${alarmShort} ${f(diff,1)} m`:`thấp hơn ${alarmShort} ${f(Math.abs(diff),1)} m`;return `<div class="hv-alerts"><div class="hv-alert-title">SO SÁNH VỚI MỨC BÁO ĐỘNG GẦN NHẤT</div><div class="hv-alert-row hv-alert-nearest"><b>Mực nước tại trạm thủy văn Trà Khúc hiện tại đang ${phrase}.</b></div></div>`})():`<div class="hv-alerts hv-alert-empty">Chưa có số liệu mực nước Trà Khúc hợp lệ để so sánh với các mức báo động.</div>`);
   const qSpillThreshold=v.qIn!==null&&v.qMachine!==null&&v.qOutlet!==null?v.qIn-v.qMachine-v.qOutlet:null;
-  const qMaintainMin=qSpillThreshold!==null?Math.max(0,.9*v.qIn-v.qMachine-v.qOutlet):null;
-  const qMaintainMax=qSpillThreshold!==null?Math.max(0,1.1*v.qIn-v.qMachine-v.qOutlet):null;
+  // Trạng thái dự báo lấy từ phần dự báo đang hiển thị trên Dashboard; không coi dữ liệu chưa tải là không có mưa lớn.
+  const forecastText=($('#forecastStatus')?.textContent||'').toLowerCase();
+  const noLargeRainForecast=forecastText.includes('chưa bật cảnh báo mưa lớn');
+  // Phụ lục III: mực nước hồ Đakđrinh theo 24 thời đoạn mùa cạn.
+  const dryBands=[
+    [1,1,10,404.9,408.9],[1,11,20,404.9,408.9],[1,21,31,404.8,408.8],
+    [2,1,10,404.8,408.8],[2,11,20,404.7,408.7],[2,21,29,404.7,408.6],
+    [3,1,10,404.4,408.2],[3,11,20,403.9,407.5],[3,21,31,403.2,406.7],
+    [4,1,10,402.4,405.7],[4,11,20,402.0,405.1],[4,21,30,401.5,404.3],
+    [5,1,10,400.8,403.4],[5,11,20,399.2,401.7],[5,21,31,397.4,399.8],
+    [6,1,10,395.6,398.0],[6,11,20,394.2,396.7],[6,21,30,392.9,395.1],
+    [7,1,10,391.6,393.5],[7,11,20,389.4,391.4],[7,21,31,386.9,388.9],
+    [8,1,10,384.2,386.3],[8,11,20,381.3,383.4],[8,21,31,379.4,381.6]
+  ];
+  const sampleDate=matched?latestTv.slice(0,10):'';
+  const dateParts=sampleDate.split('-').map(Number),month=dateParts[1]||0,day=dateParts[2]||0;
+  const dryBand=dryBands.find(b=>b[0]===month&&day>=b[1]&&day<=Math.min(b[2],month===2&&b[1]===21?new Date(dateParts[0],2,0).getDate():b[2]));
+  const drySeason=month>=1&&month<=8;
+  const lateFloodStorageCandidate=month===12&&day>=5&&day<=31&&v.h!==null&&v.h<410&&v.qIn!==null&&v.qIn<300&&stationOK&&v.station<4.8&&noLargeRainForecast;
+  const periodI=drySeason&&([[5,5,6,10],[7,1,8,20]].some(([m1,d1,m2,d2])=>(month>m1||month===m1&&day>=d1)&&(month<m2||month===m2&&day<=d2)));
+  const hBandState=!dryBand||v.h===null?null:v.h>dryBand[4]?'above':v.h<dryBand[3]?'below':'within';
+  const dryRelease=periodI
+    ?(hBandState==='above'?'≥ 20':hBandState==='within'?'16–20':hBandState==='below'?'14–16':'')
+    :(month===1||(month===2&&day<=15)?'≥ 10':hBandState==='above'?'≥ 15':hBandState==='within'?'10–15':hBandState==='below'?'10–12':'');
   const badge=matched?`<span class="hv-pill hv-good">Đã khớp thời điểm</span>`:`<span class="hv-pill hv-warn">Chưa đồng bộ</span>`;
   const gateList=v.gates.map((x,i)=>`<li><span>CVC${i+1}:</span><b>${f(x,1)} m.</b></li>`).join('');
   const diffText=delta===null?'Chưa đủ dữ liệu':`${delta<0?'−':''}${f(Math.abs(delta))} m³/s`;
@@ -213,6 +266,11 @@ function assessment(){
   .hv-suggest{background:#f8fbff;border-color:#a9c5e8}
   .hv-suggest .hv-intro{font-size:calc(12px + 1.2px);color:#536984;text-align:left;margin:0 0 8px}
   .hv-mode{background:#eaf3ff;border:1px solid #bdd6f6;color:#173d72;border-radius:8px;padding:9px 10px;font-weight:800;margin:7px 0}
+  .hv-storage-card{background:#e8f1ff;border-radius:12px;padding:16px 18px;margin-top:8px;color:#172b4d}
+  .hv-storage-title{font-size:calc(17px + 1.2px);font-weight:700;margin-bottom:8px}
+  .hv-storage-label{font-size:calc(17px + 1.2px);font-weight:700;color:#19733d;margin-top:8px}
+  .hv-storage-value{font-size:calc(29px + 1.2px);font-weight:800;line-height:1.3;color:#19733d;margin:18px 0 24px}
+  .hv-storage-note{font-size:calc(17px + 1.2px);color:#172b4d}
   .hv-calc{background:#effaf1;border:1px solid #bde4c5;border-radius:9px;padding:10px;color:#205b32;margin-top:8px}
   .hv-calc strong{display:block;font-size:calc(20px + 1.2px);line-height:1.35;margin-top:3px}
   .hv-formula{font-size:calc(12px + 1.2px);color:#405872;line-height:1.55;margin-top:7px}
@@ -248,10 +306,18 @@ function assessment(){
         <p class="hv-intro"><b>Theo các tình huống trong Quyết định 2137.</b><br>Gợi ý Q xả tràn</p>
         ${!matched?`<div class="hv-missing">Chưa thể đánh giá: ThuyVan và DapTran chưa có cùng mốc thời gian mới nhất. Hệ thống không ghép dữ liệu khác thời điểm.</div>`:
           !required||!stationOK?`<div class="hv-missing">Chưa đủ dữ liệu đầu vào hợp lệ để tính toán. Vui lòng kiểm tra các thông số hồ chứa, trạm hạ du và cửa van.</div>`:
-          `<div class="hv-mode">Đánh giá cân bằng lưu lượng hiện tại: ${calcDown>v.qIn?'Tổng Q hạ du > Q về hồ':calcDown<v.qIn?'Tổng Q hạ du < Q về hồ':'Tổng Q hạ du = Q về hồ'}.</div>
-          <div class="hv-calc">Ngưỡng Q xả tràn theo điều kiện tổng Q hạ du lớn hơn Q về hồ<strong>${qSpillThreshold>0?'Q xả tràn > '+f(qSpillThreshold)+' m³/s':'Không cần xả tràn thêm để đạt điều kiện này'}</strong></div>
-          <div class="hv-formula">Cách tính: Q về hồ − Q chạy máy − Q ống xả<br>= ${f(v.qIn)} − ${f(v.qMachine)} − ${f(v.qOutlet)} = ${f(qSpillThreshold)} m³/s.<br><br>Tham khảo điều kiện duy trì mực nước (±10%): Q xả tràn ${f(qMaintainMin)}–${f(qMaintainMax)} m³/s.</div>
-          <div class="hv-warnbox">Đây là ngưỡng cân bằng toán học, chưa phải kết luận tự động về chế độ vận hành hoặc lệnh mở cửa van. Việc chọn tình huống phải xét đầy đủ mực nước hồ theo thời đoạn, mực nước trạm, dự báo/cấp báo động, quy trình và chỉ đạo của cấp có thẩm quyền.</div>`}
+          `${drySeason
+            ? `<div class="hv-mode">CHẾ ĐỘ MÙA CẠN – ${periodI?'THỜI ĐOẠN I':'THỜI ĐOẠN II'}</div>
+              ${dryBand?`<div class="hv-formula">Phụ lục III – thời đoạn ${dryBand[1]}/${month} đến ${dryBand[2]}/${month}: mực nước quy định từ <b>${f(dryBand[3],1)} m</b> đến <b>${f(dryBand[4],1)} m</b>.<br>Mực nước hồ hiện tại: <b>${f(v.h,2)} m</b>.</div>
+                <div class="hv-calc">Đánh giá mực nước: <b>${hBandState==='above'?'CAO HƠN khoảng quy định':hBandState==='below'?'THẤP HƠN khoảng quy định':'NẰM TRONG khoảng quy định'}</b><strong>Tổng Q xả trung bình ngày: ${dryRelease} m³/s</strong></div>`
+              :`<div class="hv-missing">Không xác định được thời đoạn Phụ lục III cho ngày dữ liệu ${fmtTime(latestTv)}.</div>`}
+              <div class="hv-formula">${month===1||(month===2&&day<=15)?'Giai đoạn 01/01–15/02: vận hành linh hoạt, không để mực nước hồ thấp hơn giới hạn dưới của Phụ lục III; tổng lưu lượng xả trung bình ngày không nhỏ hơn 10 m³/s.':periodI?'Thời đoạn I: tổng lưu lượng xả trung bình ngày theo trạng thái mực nước nêu trên; bảo đảm thời gian xả theo quy định.':'Thời đoạn II: tổng lưu lượng xả trung bình ngày theo trạng thái mực nước nêu trên; bảo đảm thời gian xả theo quy định.'}</div>
+              <div class="hv-warnbox">Các mức trên là <b>tổng lưu lượng xả trung bình ngày</b>, không phải Q tức thời và không phải riêng Q xả tràn. Vì vậy Dashboard không lấy Q chạy máy, Q ống xả và Q tràn tức thời tại mốc này để kết luận đạt/chưa đạt chỉ tiêu ngày hoặc tự động đưa ra lệnh mở cửa van.</div>`
+            : `<div class="hv-mode">MÙA LŨ (01/09–31/12)</div>
+              ${lateFloodStorageCandidate
+                ? `<div class="hv-storage-card"><div class="hv-storage-title">Tích nước cuối mùa lũ</div><div class="hv-storage-label">GỢI Ý Q XẢ TRÀN</div><div class="hv-storage-value">0,00 m³/s</div><div class="hv-storage-note">Duy trì đóng cửa van cung tại thời điểm đánh giá.</div></div>`
+                : `<div class="hv-calc">Chưa đủ điều kiện dữ liệu để tự động gợi ý tích nước cuối mùa lũ.</div>
+                   <div class="hv-warnbox">Cần xác nhận trạng thái dự báo mưa lớn đã được cập nhật, đối chiếu bản tin dự báo 10 ngày và điều kiện/thẩm quyền theo Quyết định 2137. Không suy ra chế độ vận hành chỉ từ chênh lệch lưu lượng tức thời.</div>`}`}` }
       </section>
     </div>
   </div>`;
@@ -269,7 +335,7 @@ function initSL(){const a=R('SanLuongDien'),d0=String((last(a)||[])[0]||'').slic
 const views={
 'tong-quan':['Tổng quan',['staff','leader'],()=>{const dv=R('ThuyVanNgay'),L1=ROLE=='leader',z=L1?last(R('SanLuongDien')):null,d0=String(z?z[0]:(last(dv)||[])[0]||''),y=dv.find(r=>String(r[0]).slice(0,10)==d0.slice(0,10))||last(dv)||[];let s=srch('Tra cứu theo ngày','sd','sb')+'<div id="sres"></div>'+`<h2>Báo cáo vận hành ngày ${d0?D(d0):''}</h2>`;if(L1&&z){const pc=N(z[5])/plan()*100;s+=`<div class="grid g3">${card('Sản lượng ngày (thương mại)',F(N(z[3])),'MWh')}${card('Lũy kế tháng',F(N(z[4])),'MWh')}${card('Lũy kế năm',F(N(z[5])),'MWh','<div class="sub">đạt '+F(pc,1)+'% kế hoạch năm</div>')}</div>`}return s+`<div class="grid g4">${card('Mực nước hồ cuối ngày',F(N(y[1]),2),'m')}${card('Q về TB ngày',F(N(y[2]),1),'m³/s')}${card('Q chạy máy TB ngày',F(N(y[3]),1),'m³/s')}${card('Q xả tràn TB ngày',F(N(y[5]),1),'m³/s')}</div>`+(L1?`<h2>Biểu đồ sản lượng thương mại (MWh)</h2>${cv('a1')}`:'')+`<h2>Q về hồ và Q chạy máy hôm nay (m³/s)</h2>${cv('a2')}`},()=>{initDay();const hd=hday();if(ROLE=='leader')ch('a1','bar',R('SanLuongDien').slice(-30).map(r=>DM(r[0])),[{label:'Thương mại',data:R('SanLuongDien').slice(-30).map(r=>N(r[3]))}]);ch('a2','line',hd.map(x=>x.t.slice(11,16)),[{label:'Q về',data:hd.map(x=>x.qv)},{label:'Q chạy máy',data:hd.map(x=>x.qm)}],hd.length<4?3:0)}],
 'san-luong':['Sản lượng',['leader'],()=>{const a=R('SanLuongDien'),z=last(a)||[],pl=plan(),y=N(z[5]),pc=y/pl*100;return`<h2>Tra cứu sản lượng theo ngày</h2>${srch('Chọn ngày cần tra cứu','sld','slb')}<div id="slres"></div><h2>Sản lượng ngày ${D(z[0]||'0000-00-00')}</h2><div class="grid">${card('Đầu cực',F(N(z[1])),'MWh')}${card('Trạm 110kV',F(N(z[2])),'MWh')}${card('Thương mại',F(N(z[3])),'MWh')}</div><div class="grid">${card('Lũy kế tháng',F(N(z[4])),'MWh')}${card('Lũy kế năm',F(y),'MWh')}${card('Từ khi vận hành',F(N(z[6])),'MWh')}</div><h2>Mức độ hoàn thành chỉ tiêu năm</h2><div class="card"><div class="bar"><i style="width:${Math.min(100,pc)}%"></i></div><div class="sub">${F(y)} / ${F(pl)} MWh, đạt ${F(pc,1)}%${pc>=100?', vượt kế hoạch '+F(y-pl)+' MWh':', còn thiếu '+F(pl-y)+' MWh'}</div></div><h2>Sản lượng ngày (MWh)</h2>${cv('b1')}<h2>Số liệu chi tiết</h2>${tbl(['Ngày','Đầu cực','Trạm 110kV','Thương mại','Lũy kế tháng','Lũy kế năm','Từ khi vận hành'],a.slice(-10).reverse().map(r=>[D(r[0]),F(N(r[1])),F(N(r[2])),F(N(r[3])),F(N(r[4])),F(N(r[5])),F(N(r[6]))]))}`},()=>{initSL();const a=R('SanLuongDien').slice(-30);ch('b1','bar',a.map(r=>DM(r[0])),[{label:'Đầu cực',data:a.map(r=>N(r[1]))},{label:'110kV',data:a.map(r=>N(r[2]))},{label:'Thương mại',data:a.map(r=>N(r[3]))}])}],
-'thuy-van':['Thuỷ văn',['staff','leader'],()=>{const hd=hday();if(!hd.length)return'<p>Chưa có số liệu thuỷ văn hồ chứa.</p>'+spillway()+forecastPanel()+assessment();const L=last(hd);return`<h2>Tình hình hồ lúc ${TH(L.t)}</h2><div class="card">${dam(L.h,[L.qv,L.qm,L.qt,L.qo],L.pc)}</div>`+spillway()+forecastPanel()+assessment()+`<h2>Số liệu từ ${TH(hd[0].t)} đến ${TH(L.t)}</h2>${tbl(['Thời gian','Mực nước hồ (m)','Q về hồ (m³/s)','Q chạy máy (m³/s)','Q xả tràn (m³/s)','Q ống xả (m³/s)','Dung tích còn trống (triệu m³)','Dung tích toàn bộ (triệu m³)','Dung tích hữu ích (triệu m³)','Tỉ lệ so với MNDBT 410m (%)'],hd.slice().reverse().map(x=>[T(x.t),F(x.h,2),F(x.qv,1),F(x.qm,1),F(x.qt,1),F(x.qo,2),F(x.vt/1e6,2),F(x.vn/1e6,2),F(x.vh/1e6,2),F(x.pc,2)]))}`},()=>loadForecast()],
+'thuy-van':['Thuỷ văn',['staff','leader'],()=>{const hd=hday();if(!hd.length)return'<p>Chưa có số liệu thuỷ văn hồ chứa.</p>'+spillway()+forecastPanel()+assessment();const L=last(hd);return`<h2>Tình hình hồ lúc ${TH(L.t)}</h2><div class="card">${dam(L.h,[L.qv,L.qm,L.qt,L.qo],L.pc)}</div>`+spillway()+forecastPanel()+assessment()+`<h2>Số liệu từ ${TH(hd[0].t)} đến ${TH(L.t)}</h2>${tbl(['Thời gian','Mực nước hồ (m)','Q về hồ (m³/s)','Q chạy máy (m³/s)','Q xả tràn (m³/s)','Q ống xả (m³/s)','Dung tích còn trống (triệu m³)','Dung tích toàn bộ (triệu m³)','Dung tích hữu ích (triệu m³)','Tỉ lệ so với MNDBT 410m (%)'],hd.slice().reverse().map(x=>[T(x.t),F(x.h,2),F(x.qv,1),F(x.qm,1),F(x.qt,1),F(x.qo,2),F(x.vt/1e6,2),F(x.vn/1e6,2),F(x.vh/1e6,2),F(x.pc,2)]))}`},()=>{loadForecast();loadStoragePermission();}],
 'tb-ngay':['Thủy văn TB ngày',['staff','leader'],()=>{const a=R('ThuyVanNgay'),z=last(a);if(!z)return'<p>Chưa có số liệu.</p>';return`<h2>Ngày tính trung bình: ${D(z[0])}</h2><div class="grid">${card('Q về TB ngày',F(N(z[2]),1),'m³/s')}${card('Q chạy máy TB ngày',F(N(z[3]),1),'m³/s')}${card('Q xả tràn TB ngày',F(N(z[5]),1),'m³/s')}${card('Mực nước cuối ngày',F(N(z[1]),2),'m')}</div><h2>10 ngày gần nhất</h2>${tbl(['Ngày','Q về TB (m³/s)','Q chạy máy TB (m³/s)','Q xả tràn TB (m³/s)','Mực nước cuối ngày (m)'],a.slice(-10).reverse().map(r=>[D(r[0]),F(N(r[2]),1),F(N(r[3]),1),F(N(r[5]),1),F(N(r[1]),2)]))}`},()=>{}],
 'qc':['Sản lượng hợp đồng',['leader'],()=>{const a=R('SanLuongDienHopDong');return srch('Tra cứu theo ngày','qd','qb')+`<div class="grid" id="qk"></div><h2>Sản lượng hợp đồng theo chu kỳ 30 phút (MWh)</h2>${tbl(['Ngày','Tổng ngày',...Array.from({length:48},(_,i)=>'Chu kỳ '+(i+1))],a.map(r=>[D(r[0]),F(N(r[1])),...r.slice(2,50).map(x=>x===''?'–':F(N(x)))]))}<h2>Qc theo ngày trong tháng (MWh)</h2>${cv('e2')}`},()=>{const a=R('SanLuongDienHopDong'),td=ymd(new Date());$('#qd').value=SR.qc?SR.qc.body.date:(a.some(r=>r[0].slice(0,10)==td)?td:a.length?a[0][0].slice(0,10):td);$('#qb').onclick=()=>run('qc',{act:'qc',date:$('#qd').value},'qk',rQc);if(SR.qc)rQc(SR.qc.j,SR.qc.body);else{const d=$('#qd').value,r=a.find(x=>x[0].slice(0,10)==d);rQc({day:r?r[1]:null,month:a.length?sum(a.map(x=>N(x[1]))):null},{date:d})}if(a.length)ch('e2','bar',a.map(r=>r[0].slice(8,10)),[{label:'Qc ngày',data:a.map(r=>N(r[1]))}])}],
 'thi-truong':['Thị trường điện',['leader'],()=>{const a=MK();if(!a.length)return'<p>Chưa có số liệu.</p>';const d=last(a)[0].slice(0,10),b=a.filter(r=>r[0].slice(0,10)==d),z=last(b),nm=['Miền Bắc','Miền Trung','Miền Nam','Hệ thống'];return`<div class="grid">${nm.map((n,i)=>card('Giá biên '+n,F(N(z[i+1]),1),'đ/kWh','<div class="sub">lúc '+z[0].slice(11,16)+'</div>')).join('')}</div><h2>Giá biên ngày ${D(d)} (đ/kWh)</h2>${cv('f1')}<h2>Số liệu chi tiết (mới nhất ở trên)</h2>${tbl(['Thời điểm',...nm.map(n=>n+' (đ/kWh)')],b.slice().reverse().map(r=>[T(r[0]),...[1,2,3,4].map(i=>F(N(r[i]),1))]))}`},()=>{const a=MK();if(!a.length)return;const d=last(a)[0].slice(0,10),b=a.filter(r=>r[0].slice(0,10)==d);ch('f1','line',b.map(r=>r[0].slice(11,16)),['Miền Bắc','Miền Trung','Miền Nam','Hệ thống'].map((n,i)=>({label:n,data:b.map(r=>N(r[i+1]))})),b.length<4?3:0)}],
