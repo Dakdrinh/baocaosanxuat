@@ -154,6 +154,11 @@ function assessment(){
   const calcDown=required?v.qMachine+v.qOutlet+v.qSpill:null;
   const delta=calcDown!==null&&v.qDownSheet!==null?calcDown-v.qDownSheet:null;
   const f=(x,d=2)=>x===null||x===undefined?'–':F(x,d);
+  // Các ngưỡng báo động tại trạm thủy văn Trà Khúc theo cấu hình người dùng cung cấp.
+  const alarmLevels=[{name:'Báo động I',level:3.5},{name:'Báo động II',level:5.0},{name:'Báo động III',level:6.5}];
+  const alarmChartHtml=`<div class="hv-alarm-chart"><div class="hv-alarm-chart-title">CÁC MỨC BÁO ĐỘNG TẠI TRẠM THỦY VĂN TRÀ KHÚC</div><div class="hv-alarm-columns">${alarmLevels.map((a,i)=>{const height=(a.level/6.5*100).toFixed(1);return `<div class="hv-alarm-col"><div class="hv-alarm-name">BĐ${['I','II','III'][i]}</div><div class="hv-alarm-bar-wrap"><div class="hv-alarm-bar" style="height:${height}%"><div class="hv-alarm-value">${f(a.level,1)} m</div></div></div></div>`}).join('')}</div></div>`;
+  const nearestAlarm=stationOK?alarmLevels.reduce((best,a)=>Math.abs(v.station-a.level)<Math.abs(v.station-best.level)?a:best,alarmLevels[0]):null;
+  const alarmHtml=alarmChartHtml+(stationOK?(()=>{const diff=v.station-nearestAlarm.level,eps=1e-9;const alarmShort=nearestAlarm.name.replace(/^Báo động\\s*/,'BĐ');const phrase=Math.abs(diff)<eps?`bằng với ${alarmShort}`:diff>0?`cao hơn ${alarmShort} ${f(diff,1)} m`:`thấp hơn ${alarmShort} ${f(Math.abs(diff),1)} m`;return `<div class="hv-alerts"><div class="hv-alert-title">SO SÁNH VỚI MỨC BÁO ĐỘNG GẦN NHẤT</div><div class="hv-alert-row hv-alert-nearest"><b>Mực nước tại trạm thủy văn Trà Khúc hiện tại đang ${phrase}.</b></div></div>`})():`<div class="hv-alerts hv-alert-empty">Chưa có số liệu mực nước Trà Khúc hợp lệ để so sánh với các mức báo động.</div>`);
   const qSpillThreshold=v.qIn!==null&&v.qMachine!==null&&v.qOutlet!==null?v.qIn-v.qMachine-v.qOutlet:null;
   const qMaintainMin=qSpillThreshold!==null?Math.max(0,.9*v.qIn-v.qMachine-v.qOutlet):null;
   const qMaintainMax=qSpillThreshold!==null?Math.max(0,1.1*v.qIn-v.qMachine-v.qOutlet):null;
@@ -175,6 +180,21 @@ function assessment(){
   .hv-list{list-style:none;padding:0;margin:5px 0 0}
   .hv-list li{display:flex;justify-content:space-between;gap:10px;padding:3px 4px;color:#233b5b;border-bottom:1px dashed #e2eaf3}
   .hv-list li:last-child{border-bottom:0}.hv-list b{color:#142b4e;white-space:nowrap}
+  .hv-alerts{margin-top:10px;padding:9px 10px;background:#f3f8ff;border:1px solid #c8d9ee;border-radius:9px;color:#203d62}
+  .hv-alert-title{font-size:12px;font-weight:800;color:#18365e;margin-bottom:5px;text-align:center}
+  .hv-alert-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:5px 2px;border-bottom:1px dashed #d8e3f0;font-size:12px}
+  .hv-alert-row:last-child{border-bottom:0}.hv-alert-row span{white-space:nowrap;color:#405872}.hv-alert-row b{text-align:right;color:#17468b;font-weight:700}
+  .hv-alert-empty{font-size:12px;color:#795319;background:#fff7e9;border-color:#eed39c}
+  .hv-alarm-chart{margin-top:12px;padding:9px 8px 5px;border-radius:9px;background:#fff;color:#17365f}
+  .hv-alarm-chart-title{text-align:center;font-size:12px;font-weight:800;line-height:1.4;margin-bottom:12px;color:#18365e}
+  .hv-alarm-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;max-width:390px;margin:0 auto;align-items:end}
+  .hv-alarm-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}
+  .hv-alarm-name{width:100%;text-align:center;font-size:12px;font-weight:800;margin-bottom:7px;color:#18365e}
+  .hv-alarm-bar-wrap{height:142px;width:100%;display:flex;align-items:flex-end;justify-content:center}
+  .hv-alarm-bar{position:relative;width:100%;max-width:76px;min-height:35px;border:2px solid #203b60;border-radius:2px 2px 0 0;background:#4f82bd;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center}
+  .hv-alarm-value{width:100%;min-height:30px;display:flex;align-items:center;justify-content:center;text-align:center;background:transparent;border:0;color:#102d50;font-size:12px;font-weight:700;white-space:nowrap}
+  .hv-alert-nearest{justify-content:center;text-align:center}
+  @media(max-width:480px){.hv-alarm-columns{gap:12px}.hv-alarm-bar-wrap{height:125px}.hv-alarm-value{font-size:11px}}
   .hv-total{margin-top:8px;background:#eaf3ff;border:1px solid #c4dcfa;border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;gap:8px;color:#17468b;font-weight:800}
   .hv-total b{font-size:16px;white-space:nowrap}
   .hv-diff{grid-column:2;background:#fff3f3;border:1px solid #f3c5c9;border-radius:9px;padding:9px 12px;color:#9e2431;font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
@@ -210,7 +230,8 @@ function assessment(){
       </section>
       <section class="hv-card"><h3>THÔNG SỐ HẠ DU<br>TẠI TRẠM THỦY VĂN ${stationName.toUpperCase()}</h3>
         <div class="hv-time"><b>Thời điểm:</b> ${fmtTime(matched?latestTv:latestDt)}</div>
-        <ul class="hv-list"><li><span>Mực nước hạ du:</span><b>${f(v.station,2)} m.</b></li></ul>
+        <ul class="hv-list"><li><span>Mực nước hạ du:</span><b>${f(v.station,1)} m.</b></li></ul>
+        ${alarmHtml}
       </section>
       <div class="hv-diff"><span>Chênh lệch giữa Q về và Tổng Q về hạ du:</span><b>${diffText}</b></div>
       <section class="hv-card hv-gates"><h3>ĐỘ MỞ CÁC CỬA VAN CUNG</h3>
