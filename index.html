@@ -242,7 +242,7 @@ function assessment(){
   const by=a=>{const m=new Map();a.forEach(r=>{const k=stampKey(r[0]);if(k)m.set(k,r)});return [...m.entries()].sort((x,y)=>x[0].localeCompare(y[0]))};
   const ta=by(tv),da=by(dt),tm=ta.at(-1),dm=da.at(-1),tmap=new Map(ta),dmap=new Map(da);
   const latestTv=tm?.[0]||'',latestDt=dm?.[0]||'',latestCommon=[...tmap.keys()].filter(k=>dmap.has(k)).sort().at(-1)||'';
-  const matched=!!(latestTv&&latestDt&&latestTv===latestDt),rT=matched?tmap.get(latestTv):null,rD=matched?dmap.get(latestDt):null;
+  const matched=!!(latestTv&&latestDt&&latestTv===latestDt),rT=latestTv?tmap.get(latestTv):null,rD=matched?dmap.get(latestDt):null;
   const station='TRA_KHUC',stationName=station==='TRA_KHUC'?'Trà Khúc':'Sơn Giang';
   const stationRaw=rD?(station==='TRA_KHUC'?rD[6]:rD[7]):null;
   const val=(r,i)=>r&&r[i]!==''&&r[i]!=null&&Number.isFinite(Number(String(r[i]).replace(',','.')))?N(r[i]):null;
@@ -256,10 +256,14 @@ function assessment(){
   const alarmLevels=[{name:'Báo động I',level:3.5},{name:'Báo động II',level:5.0},{name:'Báo động III',level:6.5}];
   const alarmChartHtml=`<div class="hv-alarm-chart"><div class="hv-alarm-chart-title">CÁC MỨC BÁO ĐỘNG TẠI TRẠM THỦY VĂN TRÀ KHÚC</div><div class="hv-alarm-columns">${alarmLevels.map((a,i)=>{const ratio=a.level/6.5, height=(ratio*100).toFixed(1), barPx=(ratio*142).toFixed(1), mobileBarPx=(ratio*125).toFixed(1);return `<div class="hv-alarm-col" style="--alarm-bar-height:${barPx}px;--alarm-bar-height-mobile:${mobileBarPx}px"><div class="hv-alarm-bar-wrap"><div class="hv-alarm-name">BĐ${['I','II','III'][i]}</div><div class="hv-alarm-bar" style="height:${height}%"><div class="hv-alarm-value">${f(a.level,1)} m</div></div></div></div>`}).join('')}</div></div>`;
   const nearestAlarm=stationOK?alarmLevels.reduce((best,a)=>Math.abs(v.station-a.level)<Math.abs(v.station-best.level)?a:best,alarmLevels[0]):null;
-  const alarmHtml=alarmChartHtml+(stationOK?(()=>{const diff=v.station-nearestAlarm.level,eps=1e-9;const alarmShort=nearestAlarm.name.replace(/^Báo động\\s*/,'BĐ');const phrase=Math.abs(diff)<eps?`bằng với ${alarmShort}`:diff>0?`cao hơn ${alarmShort} ${f(diff,1)} m`:`thấp hơn ${alarmShort} ${f(Math.abs(diff),1)} m`;return `<div class="hv-alerts"><div class="hv-alert-title">SO SÁNH VỚI MỨC BÁO ĐỘNG GẦN NHẤT</div><div class="hv-alert-row hv-alert-nearest"><b>Mực nước tại trạm thủy văn Trà Khúc hiện tại đang ${phrase}.</b></div></div>`})():`<div class="hv-alerts hv-alert-empty">Chưa có số liệu mực nước Trà Khúc hợp lệ để so sánh với các mức báo động.</div>`);
+  const alarmHtml=alarmChartHtml+(stationOK?(()=>{const diff=v.station-nearestAlarm.level,eps=1e-9;const alarmShort=nearestAlarm.name.replace(/^Báo động\s*/,'BĐ');const phrase=Math.abs(diff)<eps?`bằng với ${alarmShort}`:diff>0?`cao hơn ${alarmShort} là ${f(diff,1)}&nbsp;m`:`thấp hơn ${alarmShort} là ${f(Math.abs(diff),1)}&nbsp;m`;return `<div class="hv-alerts"><div class="hv-alert-title">SO SÁNH VỚI MỨC BĐ GẦN NHẤT</div><div class="hv-alert-row hv-alert-nearest"><b>Mực nước tại trạm thủy văn Trà Khúc hiện tại đang ${phrase}.</b></div></div>`})():`<div class="hv-alerts hv-alert-empty">Chưa có số liệu mực nước Trà Khúc hợp lệ để so sánh với các mức BĐ.</div>`);
   const qSpillThreshold=v.qIn!==null&&v.qMachine!==null&&v.qOutlet!==null?v.qIn-v.qMachine-v.qOutlet:null;
   // Chỉ sử dụng trạng thái đã đọc trực tiếp từ API; null nghĩa là chưa tải/chưa xác nhận.
   const noLargeRainForecast=FORECAST_STATE!==null && FORECAST_STATE.enabled===false;
+  const assessmentMonth=latestTv?Number(latestTv.slice(5,7)):0;
+  const floodSeason=assessmentMonth>=9&&assessmentMonth<=12;
+  const rainDataWarning=floodSeason&&FORECAST_STATE!==null&&FORECAST_STATE.enabled===true&&(!matched||v.qSpill===null||!stationOK);
+  const rainDataWarningHtml=`<div class="hv-rain-warning"><b>CẢNH BÁO THIẾU DỮ LIỆU ĐẬP TRÀN</b><p>Chưa đủ cơ sở để đánh giá lưu lượng xả tràn tức thời và mực nước hạ du.</p><b>Đề nghị:</b> Kiểm tra việc cập nhật dữ liệu DapTran và xác nhận tình trạng các thông số vận hành.</div>`;
   const storagePermissionGranted=STORAGE_PERMISSION_STATE!==null && STORAGE_PERMISSION_STATE.enabled===true;
   // Phụ lục III: mực nước hồ Đakđrinh theo 24 thời đoạn mùa cạn.
   const dryBands=[
@@ -293,7 +297,7 @@ function assessment(){
   .hv-sync{font-size:calc(11px + 1.2px);color:#50627a;margin-top:4px}
   .hv-pill{display:inline-block;border-radius:20px;padding:4px 10px;font-size:calc(11px + 1.2px);font-weight:700;white-space:nowrap}
   .hv-good{background:#d9f6e7;color:#11643b;border:1px solid #9bdcb8}.hv-warn{background:#fff1d5;color:#8a5100;border:1px solid #f2d08a}
-  .hv-grid{display:grid;grid-template-columns:1fr 1.08fr;gap:14px}
+  .hv-grid{display:grid;grid-template-columns:1fr 1.08fr;gap:14px;align-items:start}.hv-col{display:flex;flex-direction:column;gap:14px;min-width:0}
   .hv-card{background:#fff;border:1px solid #b9cbe0;border-radius:12px;padding:13px 15px;min-width:0;box-shadow:0 2px 7px rgba(29,61,101,.06)}
   .hv-card h3{font-size:calc(14px + 1.2px);font-weight:800;text-align:center;color:#18365e;margin:0 0 7px;letter-spacing:.15px}
   .hv-time{font-size:calc(12px + 1.2px);color:#354b68;margin-bottom:5px}
@@ -313,13 +317,15 @@ function assessment(){
   .hv-alarm-name{position:absolute;left:0;right:0;bottom:calc(var(--alarm-bar-height) + 7px);width:100%;text-align:center;font-size:calc(12px + 1.2px);font-weight:800;margin:0;color:#18365e}
   .hv-alarm-bar{position:relative;width:100%;max-width:76px;min-height:35px;border:2px solid #203b60;border-radius:2px 2px 0 0;background:#4f82bd;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center}
   .hv-alarm-value{width:100%;min-height:30px;display:flex;align-items:center;justify-content:center;text-align:center;background:transparent;border:0;color:#102d50;font-size:calc(12px + 1.2px);font-weight:700;white-space:nowrap}
-  .hv-alert-nearest{justify-content:center;text-align:center}
+  .hv-alert-nearest{display:block;text-align:center;white-space:nowrap;overflow:hidden}
+  .hv-alert-nearest b{display:inline-block;width:116.3%;margin-left:-8.15%;white-space:nowrap;text-align:center;font-size:13px;letter-spacing:-.3px;transform:scaleX(.86);transform-origin:center}
+  @media(max-width:480px){.hv-alert-nearest b{font-size:9px;letter-spacing:-.3px}}
   @media(max-width:480px){.hv-alarm-columns{gap:12px}.hv-alarm-bar-wrap{height:125px}.hv-alarm-name{bottom:calc(var(--alarm-bar-height-mobile) + 7px)}.hv-alarm-value{font-size:calc(11px + 1.2px)}}
   .hv-total{margin-top:8px;background:#eaf3ff;border:1px solid #c4dcfa;border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;gap:8px;color:#17468b;font-weight:800}
   .hv-total b{font-size:calc(16px + 1.2px);white-space:nowrap}
-  .hv-diff{grid-column:2;background:#fff3f3;border:1px solid #f3c5c9;border-radius:9px;padding:9px 12px;color:#9e2431;font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .hv-diff{background:#fff3f3;border:1px solid #f3c5c9;border-radius:9px;padding:9px 12px;color:#9e2431;font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
   .hv-diff b{white-space:nowrap}
-  .hv-gates{background:#f7faff}
+  .hv-reservoir{}.hv-downstream{}.hv-gates{background:#f7faff}
   .hv-gates ul{list-style:none;padding:0;margin:5px 0}
   .hv-gates li{display:flex;gap:7px;padding:3px 5px;color:#263f60}
   .hv-gates li:before{content:"–";color:#56708f}.hv-gates li b{font-weight:700}
@@ -336,12 +342,14 @@ function assessment(){
   .hv-calc strong{display:block;font-size:calc(20px + 1.2px);line-height:1.35;margin-top:3px}
   .hv-formula{font-size:calc(12px + 1.2px);color:#405872;line-height:1.55;margin-top:7px}
   .hv-warnbox{background:#fff6e8;border:1px solid #f0d5a8;border-radius:8px;padding:9px 10px;margin-top:8px;color:#74501b;font-size:calc(12px + 1.2px);line-height:1.5}
-  .hv-missing{background:#fff7e9;border:1px solid #eed39c;border-radius:9px;padding:10px;color:#795319;margin-top:8px}
-  @media(max-width:760px){.hv-grid{grid-template-columns:1fr}.hv-diff{grid-column:1}}
+  .hv-missing{background:#fff7e9;border:1px solid #eed39c;border-radius:9px;padding:10px;color:#795319;margin-top:8}
+  .hv-rain-warning{background:#fff1f1;border:1px solid #e8a5a5;border-radius:9px;padding:12px;color:#922b2b;margin-top:8px;line-height:1.55}.hv-rain-warning p{margin:6px 0}
+  @media(max-width:760px){.hv-grid{grid-template-columns:1fr}.hv-col{gap:12px}}
   </style>`;
   let out=css+`<div class="hv-layout">
     <div class="hv-grid">
-      <section class="hv-card"><h3>THÔNG SỐ HỒ CHỨA</h3>
+      <div class="hv-col hv-col-left">
+      <section class="hv-card hv-reservoir"><h3>THÔNG SỐ HỒ CHỨA</h3>
         <div class="hv-time"><b>Thời điểm:</b> ${fmtTime(matched?latestTv:latestTv||latestDt)}</div>
         <ul class="hv-list">
           <li><span>Mực nước hồ:</span><b>${f(v.h)} m.</b></li>
@@ -352,21 +360,23 @@ function assessment(){
         </ul>
         <div class="hv-total"><span>Tổng Q về hạ du:</span><b>${f(calcDown)} m³/s.</b></div>
       </section>
-      <section class="hv-card"><h3>THÔNG SỐ HẠ DU<br>TẠI TRẠM THỦY VĂN ${stationName.toUpperCase()}</h3>
+      <section class="hv-card hv-downstream"><h3>THÔNG SỐ HẠ DU<br>TẠI TRẠM THỦY VĂN ${stationName.toUpperCase()}</h3>
         <div class="hv-time"><b>Thời điểm:</b> ${fmtTime(matched?latestTv:latestDt)}</div>
         <ul class="hv-list"><li><span>Mực nước hạ du:</span><b>${f(v.station,1)} m.</b></li></ul>
         ${alarmHtml}
       </section>
-      <div class="hv-diff"><span>Chênh lệch giữa Q về và Tổng Q về hạ du:</span><b>${diffText}</b></div>
+      </div>
+      <div class="hv-col hv-col-right">
       <section class="hv-card hv-gates"><h3>ĐỘ MỞ CÁC CỬA VAN CUNG</h3>
         <div class="hv-time"><b>Thời điểm:</b> ${fmtTime(matched?latestTv:latestDt)}</div>
         <ul>${gateList}</ul>
         <div class="hv-qspill">Q tràn hiện tại: ${f(v.qSpill)} m³/s.</div>
       </section>
+      <div class="hv-diff"><span>Chênh lệch giữa Q về và Tổng Q về hạ du:</span><b>${diffText}</b></div>
       <section class="hv-card hv-suggest"><h3>GỢI Ý TÌNH HUỐNG VẬN HÀNH HỒ</h3>
         <p class="hv-intro"><b>Theo các tình huống trong Quyết định 2137.</b><br>Gợi ý Q xả tràn</p>
-        ${!matched?`<div class="hv-missing">Chưa thể đánh giá: ThuyVan và DapTran chưa có cùng mốc thời gian mới nhất. Hệ thống không ghép dữ liệu khác thời điểm.</div>`:
-          !required||!stationOK?`<div class="hv-missing">Chưa đủ dữ liệu đầu vào hợp lệ để tính toán. Vui lòng kiểm tra các thông số hồ chứa, trạm hạ du và cửa van.</div>`:
+        ${!drySeason&&!matched?`<div class="hv-missing">Chưa thể đánh giá: ThuyVan và DapTran chưa có cùng mốc thời gian mới nhất. Hệ thống không ghép dữ liệu khác thời điểm.</div>`:
+          !drySeason&&(!required||!stationOK)?`<div class="hv-missing">Chưa đủ dữ liệu đầu vào hợp lệ để tính toán. Vui lòng kiểm tra các thông số hồ chứa, trạm hạ du và cửa van.</div>`:
           `${drySeason
             ? `<div class="hv-mode">CHẾ ĐỘ MÙA CẠN – ${periodI?'THỜI ĐOẠN I':'THỜI ĐOẠN II'}</div>
               ${dryBand?`<div class="hv-formula">Phụ lục III – thời đoạn ${dryBand[1]}/${month} đến ${dryBand[2]}/${month}: mực nước quy định từ <b>${f(dryBand[3],1)} m</b> đến <b>${f(dryBand[4],1)} m</b>.<br>Mực nước hồ hiện tại: <b>${f(v.h,2)} m</b>.</div>
@@ -380,8 +390,10 @@ function assessment(){
                 : `<div class="hv-calc">Chưa đủ điều kiện dữ liệu để tự động gợi ý tích nước cuối mùa lũ.</div>
                    <div class="hv-warnbox">${FORECAST_STATE===null?'Chưa tải được trạng thái dự báo mưa lớn. ':FORECAST_STATE.enabled?'Đang bật cảnh báo mưa lớn. ':'Đã xác nhận trạng thái dự báo mưa lớn đang tắt. '}${STORAGE_PERMISSION_STATE===null?'Chưa tải được trạng thái cho phép tích nước. ':!STORAGE_PERMISSION_STATE.enabled?'Chưa bật công tắc cho phép tích nước cuối mùa lũ. ':'Đã ghi nhận trạng thái cho phép tích nước. '}Cần đối chiếu bản tin dự báo 10 ngày và điều kiện/thẩm quyền theo Quyết định 2137. Không suy ra chế độ vận hành chỉ từ chênh lệch lưu lượng tức thời.</div>`}`}` }
       </section>
+      </div>
     </div>
   </div>`;
+  if(rainDataWarning) out=out.replace('<div class="hv-grid">',`<div class="hv-card hv-rain-warning" style="margin:0 0 14px">${rainDataWarningHtml}</div><div class="hv-grid">`);
   return out;
 }
 async function api(b){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pw:PWD,...b})}),j=await r.json();if(j.error)throw new Error(j.error=='server'?'server: '+j.detail:j.error);return j}
