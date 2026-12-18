@@ -153,18 +153,39 @@ function renderForecast(s){
   if(toggle){toggle.checked=!!s.enabled;bulletin.value=s.bulletin||'';}
 }
 async function loadForecast(){
-  try{
-    const s=await api({act:'forecast_get'}); renderForecast(s); refreshHydrologyAssessment();
-    const save=$('#forecastSave');
-    if(save)save.onclick=async()=>{
-      const enabled=$('#forecastOn').checked, bulletin=$('#forecastBulletin').value.trim();
-      if(enabled&&!bulletin){alert('Bạn hãy nhập số hiệu bản tin trước khi bật cảnh báo.');return;}
+  // Gắn sự kiện nút ngay khi khung dự báo được dựng; không phụ thuộc API đọc trạng thái.
+  const save=$('#forecastSave');
+  if(save && !save.dataset.bound){
+    save.dataset.bound='1';
+    save.onclick=async()=>{
+      const toggle=$('#forecastOn'), input=$('#forecastBulletin'), status=$('#forecastStatus');
+      if(!toggle||!input){alert('Không tìm thấy trường cập nhật dự báo mưa lớn trên trang.');return;}
+      const enabled=toggle.checked, bulletin=input.value.trim();
+      if(enabled&&!bulletin){alert('Bạn hãy nhập số hiệu bản tin trước khi bật cảnh báo.');input.focus();return;}
       save.disabled=true;save.textContent='Đang cập nhật…';
-      try{const r=await api({act:'forecast_set',enabled:enabled,bulletin:bulletin});renderForecast(r);refreshHydrologyAssessment();alert('Đã cập nhật trạng thái dự báo mưa lớn.');}
-      catch(e){alert(errMsg(e));}
-      finally{save.disabled=false;save.textContent='Cập nhật';}
+      if(status)status.textContent='Đang gửi cập nhật lên Google Sheets…';
+      try{
+        const r=await api({act:'forecast_set',enabled:enabled,bulletin:bulletin});
+        renderForecast(r);
+        refreshHydrologyAssessment();
+        alert('Đã cập nhật trạng thái dự báo mưa lớn.');
+      }catch(e){
+        if(status)status.textContent='Cập nhật không thành công: '+errMsg(e);
+        alert('Không cập nhật được trạng thái dự báo mưa lớn: '+errMsg(e));
+      }finally{
+        save.disabled=false;save.textContent='Cập nhật';
+      }
     };
-  }catch(e){const box=$('#forecastStatus');if(box)box.textContent='Không tải được trạng thái dự báo: '+errMsg(e);}
+  }
+  // Đọc trạng thái độc lập; nếu lỗi, nút Cập nhật vẫn hoạt động để báo lỗi cụ thể.
+  try{
+    const s=await api({act:'forecast_get'});
+    renderForecast(s);
+    refreshHydrologyAssessment();
+  }catch(e){
+    const box=$('#forecastStatus');
+    if(box)box.textContent='Không tải được trạng thái dự báo: '+errMsg(e)+'. Bạn vẫn có thể thử cập nhật; nếu lỗi sẽ hiện thông báo cụ thể.';
+  }
 }
 function renderStoragePermission(s){
   STORAGE_PERMISSION_STATE = s || null;
@@ -177,18 +198,39 @@ function renderStoragePermission(s){
   if(toggle){toggle.checked=!!s.enabled;bulletin.value=s.bulletin||'';}
 }
 async function loadStoragePermission(){
-  try{
-    const s=await api({act:'tichnuoc_get'}); renderStoragePermission(s); refreshHydrologyAssessment();
-    const save=$('#storageSave');
-    if(save)save.onclick=async()=>{
-      const enabled=$('#storageOn').checked, bulletin=$('#storageBulletin').value.trim();
-      if(enabled&&!bulletin){alert('Bạn hãy nhập số hiệu văn bản hoặc thông báo trước khi bật cho phép tích nước.');return;}
+  const save=$('#storageSave');
+  // Gắn sự kiện ngay khi trang Thủy văn được dựng, không phụ thuộc API đọc trạng thái.
+  if(save){
+    save.onclick=async()=>{
+      const toggle=$('#storageOn'), input=$('#storageBulletin'), status=$('#storageStatus');
+      if(!toggle||!input){alert('Không tìm thấy trường cập nhật tích nước trên trang.');return;}
+      const enabled=toggle.checked, bulletin=input.value.trim();
+      if(enabled&&!bulletin){alert('Bạn hãy nhập số hiệu văn bản hoặc thông báo trước khi bật cho phép tích nước.');input.focus();return;}
       save.disabled=true;save.textContent='Đang cập nhật…';
-      try{const r=await api({act:'tichnuoc_set',enabled:enabled,bulletin:bulletin});renderStoragePermission(r);refreshHydrologyAssessment();alert('Đã cập nhật trạng thái cho phép tích nước cuối mùa lũ.');}
-      catch(e){alert(errMsg(e));}
-      finally{save.disabled=false;save.textContent='Cập nhật';}
+      if(status)status.textContent='Đang gửi cập nhật lên Google Sheets…';
+      try{
+        const r=await api({act:'tichnuoc_set',enabled:enabled,bulletin:bulletin});
+        renderStoragePermission(r);
+        refreshHydrologyAssessment();
+        if(status)status.dataset.lastUpdate='success';
+        alert('Đã cập nhật trạng thái cho phép tích nước cuối mùa lũ.');
+      }catch(e){
+        if(status)status.textContent='Cập nhật không thành công: '+errMsg(e);
+        alert('Không cập nhật được trạng thái tích nước: '+errMsg(e));
+      }finally{
+        save.disabled=false;save.textContent='Cập nhật';
+      }
     };
-  }catch(e){const box=$('#storageStatus');if(box)box.textContent='Không tải được trạng thái tích nước: '+errMsg(e);}
+  }
+  // Đọc trạng thái độc lập; nếu đọc lỗi, nút Cập nhật vẫn hoạt động và báo lỗi rõ ràng.
+  try{
+    const s=await api({act:'tichnuoc_get'});
+    renderStoragePermission(s);
+    refreshHydrologyAssessment();
+  }catch(e){
+    const box=$('#storageStatus');
+    if(box)box.textContent='Không tải được trạng thái tích nước: '+errMsg(e)+'. Bạn vẫn có thể thử cập nhật; nếu lỗi sẽ hiện thông báo cụ thể.';
+  }
 }
 function assessment(){
   const tv=R('ThuyVan'),dt=R('DapTran');
