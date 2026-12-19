@@ -311,15 +311,28 @@ async function loadNoRain10d(){
       const toggle=$('#noRain10dOn'),input=$('#noRain10dBulletin'),status=$('#noRain10dStatus');
       if(!toggle||!input){alert('Không tìm thấy trường cập nhật trên trang.');return;}
       const enabled=toggle.checked,bulletin=input.value.trim();
+      const prevStamp=NO_RAIN_10D_STATE?NO_RAIN_10D_STATE.updated:'';
       save.disabled=true;save.textContent='Đang cập nhật…';
       if(status)status.textContent='Đang gửi cập nhật lên Google Sheets…';
       try{
         const r=await api({act:'mua10_set',enabled:enabled,bulletin:bulletin});
-        renderNoRain10d(r);refreshHydrologyAssessment();
+        renderNoRain10d(r);
+        try{refreshHydrologyAssessment();}catch(_){}
         alert('Đã cập nhật trạng thái mưa lũ trong 10 ngày tới.');
       }catch(e){
-        if(status)status.textContent='Cập nhật không thành công: '+errMsg(e);
-        alert('Không cập nhật được trạng thái mưa lũ 10 ngày tới: '+errMsg(e));
+        // Có thể dữ liệu đã được ghi nhưng phản hồi bị mất: đọc lại để xác nhận.
+        let saved=false;
+        try{
+          const chk=await api({act:'mua10_get'});
+          if(chk&&chk.enabled===enabled&&String(chk.bulletin||'')===bulletin&&String(chk.updated||'')!==String(prevStamp||'')){
+            saved=true;renderNoRain10d(chk);try{refreshHydrologyAssessment();}catch(_){}
+          }
+        }catch(_){}
+        if(saved){alert('Đã cập nhật trạng thái mưa lũ trong 10 ngày tới (phản hồi từ máy chủ bị chậm nhưng dữ liệu đã được ghi vào Google Sheet).');}
+        else{
+          if(status)status.textContent='Cập nhật không thành công: '+errMsg(e);
+          alert('Không cập nhật được trạng thái mưa lũ 10 ngày tới: '+errMsg(e));
+        }
       }finally{save.disabled=false;save.textContent='Cập nhật';}
     };
   }
@@ -650,7 +663,7 @@ function assessment(){
   return out;
 }
 async function api(b){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pw:PWD,...b})}),j=await r.json();if(j.error)throw new Error(j.error=='server'?'server: '+j.detail:j.error);return j}
-const errMsg=e=>e.message=='locked'?'Nhập sai quá nhiều lần, thử lại sau 10 phút':e.message=='wrong'?'Phiên đăng nhập đã hết hạn, hãy đăng xuất rồi đăng nhập lại':e.message.startsWith('server')?'Lỗi từ Google Sheet: '+e.message.slice(8):'Không kết nối được, thử lại sau';
+const errMsg=e=>e.message=='locked'?'Nhập sai quá nhiều lần, thử lại sau 10 phút':e.message=='wrong'?'Phiên đăng nhập đã hết hạn, hãy đăng xuất rồi đăng nhập lại':e.message.startsWith('server')?'Lỗi từ Google Sheet: '+e.message.slice(8):e.message=='forbidden'?'Tài khoản này không có quyền thay đổi (chỉ Leader)':'Không kết nối được, thử lại sau'+(e&&e.message?' ['+e.message+']':'');
 const srch=(t,id,bid)=>`<div class="card"><div class="k">${t}</div><div class="sr"><input type="date" id="${id}"><button class="btn" id="${bid}">Tìm kiếm</button></div></div>`;
 async function run(k,body,box,render){const b=$('#'+box);if(!b)return;if(!body.date){b.innerHTML='<p class="sub">Hãy chọn ngày.</p>';return}b.innerHTML='<p class="sub">Đang tìm...</p>';try{const j=await api(body);SR[k]={body,j};render(j,body)}catch(e){const c=$('#'+box);if(c)c.innerHTML='<p class="sub">'+errMsg(e)+'</p>'}}
 const fx=(x,d)=>x==null||x===''?'–':F(N(x),d);
