@@ -348,43 +348,55 @@ function assessment(){
   // Mực nước cao nhất mùa lũ theo từng thời kỳ do người dùng cung cấp.
   const floodMaxLevel=(month===9||month===10||(month===11&&day<=14))?404.5:(month===11||(month===12&&day<=4))?405:(month===12&&day>=5)?410:null;
   // Chế độ 1: hạ thấp mực nước hồ đón lũ.
-  // Điều kiện: H hồ > 400 m AND (có dự báo mưa lớn OR Q về >= 300)
-  // AND (H Trà Khúc < 3,5 m OR H Sơn Giang < 27,5 m).
+  // Logic đã chốt: A AND (B OR C) AND D.
+  // A: H hồ > 400 m; B: có dự báo mưa lớn; C: Q về >= 300 m³/s;
+  // D: H Trà Khúc < 4,8 m OR H Sơn Giang < 27,5 m. Hai điều kiện trạm được xét độc lập theo đúng phép OR.
   const rainForecastActive=FORECAST_STATE!==null&&FORECAST_STATE.enabled===true;
-  // Chọn trạm hạ du theo thứ tự ưu tiên: Trà Khúc trước, chỉ dùng Sơn Giang khi Trà Khúc thiếu dữ liệu.
+  // Các chế độ 2–4 vẫn dùng thứ tự ưu tiên Trà Khúc trước, Sơn Giang khi Trà Khúc thiếu dữ liệu.
   const preferredDownstreamStation=v.hTra!==null?{name:'Trà Khúc',value:v.hTra}:v.hSon!==null?{name:'Sơn Giang',value:v.hSon}:null;
   const downstreamDataReady=preferredDownstreamStation!==null;
-  const hTraOK=preferredDownstreamStation?.name==='Trà Khúc'&&preferredDownstreamStation.value<3.5;
-  const hSonOK=preferredDownstreamStation?.name==='Sơn Giang'&&preferredDownstreamStation.value<27.5;
-  const downstreamAllowsPreRelease=hTraOK||hSonOK;
-  const preFloodModeCandidate=floodSeason&&v.h!==null&&v.h>400&&(rainForecastActive||(v.qIn!==null&&v.qIn>=300))&&downstreamAllowsPreRelease;
-  const preFloodInputsReady=matched&&[v.h,v.qIn,v.qMachine,v.qOutlet,v.qSpill].every(x=>x!==null)&&downstreamAllowsPreRelease;
+  const preFloodDownstreamCondition=(v.hTra!==null&&v.hTra<4.8)||(v.hSon!==null&&v.hSon<27.5);
+  const preFloodModeCandidate=floodSeason&&v.h!==null&&v.h>400&&(rainForecastActive||(v.qIn!==null&&v.qIn>=300))&&preFloodDownstreamCondition;
+  const preFloodInputsReady=matched&&[v.h,v.qIn,v.qMachine,v.qOutlet,v.qSpill].every(x=>x!==null)&&preFloodDownstreamCondition;
   // Q tràn tối thiểu của hồ là 28,5 m³/s. Khi ngưỡng tính toán thấp hơn mức tối thiểu,
   // gợi ý dùng Q tràn >= 28,5 m³/s; nếu ngưỡng tính toán cao hơn thì phải lớn hơn ngưỡng đó.
   const preFloodCalculatedSpill=preFloodInputsReady?v.qIn-v.qMachine-v.qOutlet-v.qSpill:null;
   const preFloodQSpillThreshold=preFloodInputsReady?(v.qIn<calcDownForAssessment?28.5:Math.max(28.5,preFloodCalculatedSpill)):null;
   const preFloodSpillUsesMinimum=preFloodInputsReady&&(v.qIn<calcDownForAssessment||preFloodCalculatedSpill<28.5);
-  // Chế độ hạ dần mực nước hồ: H hồ cao hơn giới hạn theo thời đoạn AND
-  // (mực nước trạm ưu tiên dưới ngưỡng AND có cảnh báo mưa lớn).
-  // Trà Khúc được ưu tiên; chỉ dùng Sơn Giang khi Trà Khúc không có dữ liệu hợp lệ.
-  const gradualDrawdownStationCondition=preferredDownstreamStation!==null&&(
-    preferredDownstreamStation.name==='Trà Khúc'?preferredDownstreamStation.value<5.0:preferredDownstreamStation.value<28.0
+  // Chế độ hạ dần mực nước hồ: A AND (B OR (C AND D)).
+  // A: H hồ cao hơn mực nước cao nhất theo từng thời đoạn.
+  // B: trạm ưu tiên có H < 3,5 m.
+  // C: 3,5 m < H < 5,2 m tại trạm ưu tiên.
+  // D: có cảnh báo mưa lớn. Ưu tiên Trà Khúc; chỉ dùng Sơn Giang khi Trà Khúc không có dữ liệu hợp lệ.
+  const gradualDrawdownStationConditionB=preferredDownstreamStation!==null&&(
+    preferredDownstreamStation.name==='Trà Khúc'?preferredDownstreamStation.value<3.5:preferredDownstreamStation.value<27.5
   );
-  const gradualDrawdownModeCandidate=floodSeason&&floodMaxLevel!==null&&v.h!==null&&v.h>floodMaxLevel&&rainForecastActive&&gradualDrawdownStationCondition;
+  const gradualDrawdownStationConditionC=preferredDownstreamStation!==null&&(
+    preferredDownstreamStation.name==='Trà Khúc'
+      ?preferredDownstreamStation.value>3.5&&preferredDownstreamStation.value<5.2
+      :preferredDownstreamStation.value>27.5&&preferredDownstreamStation.value<28.0
+  );
+  const gradualDrawdownModeCandidate=floodSeason&&floodMaxLevel!==null&&v.h!==null&&v.h>floodMaxLevel&&(
+    gradualDrawdownStationConditionB||(gradualDrawdownStationConditionC&&rainForecastActive)
+  );
   const gradualDrawdownInputsReady=matched&&[v.h,v.qIn,v.qMachine,v.qOutlet,v.qSpill].every(x=>x!==null);
   const gradualDrawdownSpillThreshold=gradualDrawdownInputsReady?v.qIn-v.qMachine-v.qOutlet:null;
-  // Chế độ 2: H hồ > 400 AND (điều kiện mực nước hạ du OR H hồ = 410 OR 300 <= Q về <= 600).
-  // Trạm Trà Khúc được ưu tiên; chỉ xét Sơn Giang nếu Trà Khúc không có dữ liệu.
+  // Chế độ 2: A AND (B OR C OR D).
+  // A: H hồ > 400 m; B: Trà Khúc < 5,2 m hoặc Sơn Giang < 28,0 m;
+  // C: H hồ = 410 m; D: 300 <= Q về <= 600 m³/s.
+  // Ưu tiên Trà Khúc; chỉ sử dụng Sơn Giang khi Trà Khúc không có dữ liệu.
   const mode2DownstreamCondition=preferredDownstreamStation!==null&&(
-    preferredDownstreamStation.name==='Trà Khúc'?preferredDownstreamStation.value<5.8:preferredDownstreamStation.value<29.0
+    preferredDownstreamStation.name==='Trà Khúc'?preferredDownstreamStation.value<5.2:preferredDownstreamStation.value<28.0
   );
   const mode2Level410=v.h!==null&&Math.abs(v.h-410)<1e-6;
   const mode2InflowBand=v.qIn!==null&&v.qIn>=300&&v.qIn<=600;
   const mode2Candidate=floodSeason&&v.h!==null&&v.h>400&&(mode2DownstreamCondition||mode2Level410||mode2InflowBand);
-  // Chế độ 3: H hồ > 400 AND (H hạ du vượt ngưỡng OR Q về > 600 OR H hồ < 410).
-  // Dữ liệu hạ du theo thứ tự ưu tiên Trà Khúc; chỉ dùng Sơn Giang khi Trà Khúc thiếu dữ liệu.
+  // Chế độ 3: A AND (B OR C OR D).
+  // A: H hồ > 400 m; B: Trà Khúc > 5,2 m hoặc Sơn Giang > 28,0 m;
+  // C: Q về hồ > 600 m³/s; D: H hồ < 410 m.
+  // Ưu tiên Trà Khúc; chỉ dùng Sơn Giang khi Trà Khúc không có dữ liệu.
   const mode3DownstreamCondition=preferredDownstreamStation!==null&&(
-    preferredDownstreamStation.name==='Trà Khúc'?preferredDownstreamStation.value>5.8:preferredDownstreamStation.value>29.0
+    preferredDownstreamStation.name==='Trà Khúc'?preferredDownstreamStation.value>5.2:preferredDownstreamStation.value>28.0
   );
   const mode3HighInflow=v.qIn!==null&&v.qIn>600;
   const mode3Below410=v.h!==null&&v.h<410;
@@ -510,14 +522,14 @@ function assessment(){
                 ? (preFloodInputsReady
                     ? `<div class="hv-mode">VẬN HÀNH HẠ MỰC NƯỚC HỒ ĐÓN LŨ</div>
                        <div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Vận hành hạ mực nước hồ đón lũ</div><div class="hv-storage-value">Q tràn ${preFloodSpillUsesMinimum?'&gt;=':'&gt;'} ${f(preFloodQSpillThreshold,2)} m³/s</div><div class="hv-storage-note">${v.qIn<calcDownForAssessment?'Q về hồ nhỏ hơn tổng Q về hạ du hiện tại. Áp dụng mức Q xả tràn nhỏ nhất của hồ là 28,5 m³/s.':preFloodSpillUsesMinimum?'Ngưỡng Q tràn tính toán thấp hơn mức xả tràn tối thiểu của hồ; áp dụng Q tràn tối thiểu 28,5 m³/s.':`Tổng Q xả sau khi tăng tràn phải lớn hơn ${f(v.qIn,2)} m³/s.`}</div></div>
-                       <div class="hv-formula">Điều kiện nhận diện: mực nước hồ &gt; 400 m; ${rainForecastActive?'đang có dự báo mưa lớn':'Q về hồ đạt từ 300 m³/s'}; và điều kiện hạ du theo trạm ưu tiên: ${preferredDownstreamStation?preferredDownstreamStation.name+' = '+f(preferredDownstreamStation.value,2)+' m': 'chưa có dữ liệu'}.${floodMaxLevel!==null?` Mực nước cao nhất theo thời kỳ: <b>${f(floodMaxLevel,1)} m</b>.`:''}</div>`
+                       <div class="hv-formula">Điều kiện nhận diện: H hồ &gt; 400 m; có dự báo mưa lớn hoặc Q về hồ ≥ 300 m³/s; đồng thời H Trà Khúc &lt; 4,8 m hoặc H Sơn Giang &lt; 27,5 m. Số liệu hiện tại: H Trà Khúc ${v.hTra===null?'chưa có dữ liệu':f(v.hTra,2)+' m'}, H Sơn Giang ${v.hSon===null?'chưa có dữ liệu':f(v.hSon,2)+' m'}.${floodMaxLevel!==null?` Mực nước cao nhất theo thời kỳ: <b>${f(floodMaxLevel,1)} m</b>.`:''}</div>`
                     : `<div class="hv-mode">VẬN HÀNH HẠ MỰC NƯỚC HỒ ĐÓN LŨ</div><div class="hv-missing">Đã thỏa điều kiện nhận diện chế độ 1 nhưng chưa đủ dữ liệu đồng bộ để tính Q tràn gợi ý. Cần kiểm tra thời điểm ThuyVan/DapTran và các thông số Q.</div>`)
                 : gradualDrawdownModeCandidate
                   ? (gradualDrawdownInputsReady
                     ? (gradualDrawdownSpillThreshold>0
                       ? `<div class="hv-mode">VẬN HÀNH HẠ DẦN MỰC NƯỚC HỒ</div>
                          <div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Vận hành hạ dần mực nước hồ</div><div class="hv-storage-value">Q tràn &gt; ${f(gradualDrawdownSpillThreshold,2)} m³/s</div><div class="hv-storage-note">Q tràn hiện tại là ${f(v.qSpill,2)} m³/s. Trưởng ca xem xét điều chỉnh tăng Q tràn để tổng Q xả lớn hơn Q về hồ (${f(v.qIn,2)} m³/s).</div></div>
-                         <div class="hv-formula">Điều kiện nhận diện: mực nước hồ (${f(v.h,2)} m) cao hơn giới hạn thời đoạn (${f(floodMaxLevel,1)} m); trạm ${preferredDownstreamStation.name} = ${f(preferredDownstreamStation.value,2)} m, thấp hơn ngưỡng ${preferredDownstreamStation.name==='Trà Khúc'?'5,0':'28,0'} m; có cảnh báo mưa lớn.</div>`
+                         <div class="hv-formula">Điều kiện nhận diện: A – mực nước hồ (${f(v.h,2)} m) cao hơn giới hạn thời đoạn (${f(floodMaxLevel,1)} m); ${gradualDrawdownStationConditionB?`B – mực nước ${preferredDownstreamStation.name} (${f(preferredDownstreamStation.value,2)} m) thấp hơn ngưỡng ${preferredDownstreamStation.name==='Trà Khúc'?'3,5':'27,5'} m.`:`C – mực nước ${preferredDownstreamStation.name} (${f(preferredDownstreamStation.value,2)} m) nằm trong khoảng ${preferredDownstreamStation.name==='Trà Khúc'?'3,5–5,2':'27,5–28,0'} m; D – có cảnh báo mưa lớn.`}</div>`
                       : `<div class="hv-mode">VẬN HÀNH HẠ DẦN MỰC NƯỚC HỒ</div><div class="hv-missing">Tổng Q chạy máy và Q ống xả hiện tại đã lớn hơn hoặc bằng Q về hồ. Không cần tăng Q tràn theo điều kiện tổng Q xả lớn hơn Q về hồ; cần đối chiếu quy trình vận hành được duyệt.</div>`)
                     : `<div class="hv-mode">VẬN HÀNH HẠ DẦN MỰC NƯỚC HỒ</div><div class="hv-missing">Đã thỏa điều kiện nhận diện chế độ hạ dần mực nước hồ nhưng chưa đủ dữ liệu đồng bộ để tính ngưỡng Q tràn. Cần kiểm tra thời điểm ThuyVan/DapTran và các thông số Q.</div>`)
                 : mode3Candidate
@@ -525,7 +537,7 @@ function assessment(){
                     ? (mode3SpillThreshold>0
                       ? `<div class="hv-mode">CHẾ ĐỘ 3 – VẬN HÀNH GIẢM LŨ (CẮT LŨ) CHO HẠ DU</div>
                          <div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Vận hành giảm lũ (cắt lũ) cho hạ du</div><div class="hv-storage-value">Q tràn &lt; ${f(mode3SpillThreshold,2)} m³/s</div><div class="hv-storage-note">Tổng Q xả phải nhỏ hơn ${f(v.qIn,2)} m³/s để giữ lại một phần lượng nước đến hồ.</div></div>
-                         <div class="hv-formula">Điều kiện nhận diện: mực nước hồ &gt; 400 m và (${mode3DownstreamCondition?`mực nước trạm ${preferredDownstreamStation.name} vượt ngưỡng`:''}${mode3DownstreamCondition&&mode3HighInflow?' hoặc ':''}${mode3HighInflow?'Q về hồ &gt; 600 m³/s':''}${(mode3DownstreamCondition||mode3HighInflow)&&mode3Below410?' hoặc ':''}${mode3Below410?'mực nước hồ &lt; 410 m':''}).${preferredDownstreamStation?` Dữ liệu hạ du ưu tiên đang sử dụng: trạm ${preferredDownstreamStation.name} (${f(preferredDownstreamStation.value,2)} m).`:''}</div>`
+                         <div class="hv-formula">Điều kiện nhận diện: mực nước hồ &gt; 400 m và (${mode3DownstreamCondition?`mực nước trạm ${preferredDownstreamStation.name} vượt ngưỡng ${preferredDownstreamStation.name==='Trà Khúc'?'5,2':'28,0'} m`:''}${mode3DownstreamCondition&&mode3HighInflow?' hoặc ':''}${mode3HighInflow?'Q về hồ &gt; 600 m³/s':''}${(mode3DownstreamCondition||mode3HighInflow)&&mode3Below410?' hoặc ':''}${mode3Below410?'mực nước hồ &lt; 410 m':''}).${preferredDownstreamStation?` Dữ liệu hạ du ưu tiên đang sử dụng: trạm ${preferredDownstreamStation.name} (${f(preferredDownstreamStation.value,2)} m).`:''}</div>`
                       : `<div class="hv-mode">CHẾ ĐỘ 3 – VẬN HÀNH GIẢM LŨ (CẮT LŨ) CHO HẠ DU</div><div class="hv-missing">Điều kiện nhận diện chế độ 3 đã thỏa mãn nhưng Q về hồ không lớn hơn tổng Q chạy máy và Q ống xả. Không có khoảng Q tràn không âm nào đáp ứng điều kiện tổng Q xả nhỏ hơn Q về hồ.</div>`)
                     : `<div class="hv-mode">CHẾ ĐỘ 3 – VẬN HÀNH GIẢM LŨ (CẮT LŨ) CHO HẠ DU</div><div class="hv-missing">Đã thỏa điều kiện nhận diện chế độ 3 nhưng chưa đủ dữ liệu đồng bộ để tính ngưỡng Q tràn. Cần kiểm tra thời điểm ThuyVan/DapTran và các thông số Q.</div>`)
                 : mode2Candidate
@@ -534,7 +546,7 @@ function assessment(){
                        ${mode2SpillMax<0
                          ? `<div class="hv-missing">Q chạy máy và Q ống xả hiện tại đã lớn hơn giới hạn trên 110% Q về hồ. Không thể đưa tổng Q xả về dải ±10% bằng cách tăng Q tràn; cần đánh giá lại phương án vận hành theo quy trình được duyệt.</div>`
                          : `<div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Vận hành duy trì mực nước hồ</div><div class="hv-storage-value">Q tràn: ${f(mode2SpillMin,2)} – ${f(mode2SpillMax,2)} m³/s</div><div class="hv-storage-note">Điều chỉnh Q tràn trong khoảng trên để tổng Q xả nằm trong dải ±10% Q về hồ.</div></div>`}
-                       <div class="hv-formula">Điều kiện nhận diện: mực nước hồ &gt; 400 m và (mực nước ${preferredDownstreamStation?preferredDownstreamStation.name+' '+(preferredDownstreamStation.name==='Trà Khúc'?'&lt; 5,8 m':'&lt; 29,0 m'):'hạ du chưa có dữ liệu'} hoặc mực nước hồ = 410 m hoặc 300 ≤ Q về hồ ≤ 600 m³/s).${preferredDownstreamStation?` Dữ liệu hạ du đang sử dụng: trạm ${preferredDownstreamStation.name} (${f(preferredDownstreamStation.value,2)} m).`:''}</div>`
+                       <div class="hv-formula">Điều kiện nhận diện: mực nước hồ &gt; 400 m và (mực nước ${preferredDownstreamStation?preferredDownstreamStation.name+' '+(preferredDownstreamStation.name==='Trà Khúc'?'&lt; 5,2 m':'&lt; 28,0 m'):'hạ du chưa có dữ liệu'} hoặc mực nước hồ = 410 m hoặc 300 ≤ Q về hồ ≤ 600 m³/s).${preferredDownstreamStation?` Dữ liệu hạ du đang sử dụng: trạm ${preferredDownstreamStation.name} (${f(preferredDownstreamStation.value,2)} m).`:''}</div>`
                     : `<div class="hv-mode">CHẾ ĐỘ 2 – VẬN HÀNH DUY TRÌ MỰC NƯỚC HỒ</div><div class="hv-missing">Đã thỏa điều kiện nhận diện chế độ 2 nhưng chưa đủ dữ liệu đồng bộ để tính khoảng Q tràn gợi ý.</div>`)
                 : lateFloodStorageCandidate
                   ? `<div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Vận hành tích nước cuối mùa lũ.</div><div class="hv-storage-label">Gợi ý Q xả tràn</div><div class="hv-storage-value">Q tràn = 0 m³/s.</div></div>`
