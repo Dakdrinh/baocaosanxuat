@@ -318,9 +318,12 @@ function assessment(){
   const floodSeason=assessmentMonth>=9&&assessmentMonth<=12;
   const rainDataWarning=floodSeason&&FORECAST_STATE!==null&&FORECAST_STATE.enabled===true&&(!matched||v.qSpill===null||!stationOK);
   const rainDataWarningHtml=`<div class="hv-rain-warning"><b>CẢNH BÁO THIẾU DỮ LIỆU ĐẬP TRÀN</b><p>Chưa đủ cơ sở để đánh giá lưu lượng xả tràn tức thời và mực nước hạ du.</p><b>Đề nghị:</b> Kiểm tra việc cập nhật dữ liệu DapTran và xác nhận tình trạng các thông số vận hành.</div>`;
-  // Chế độ 6 chỉ theo đúng công thức người dùng chốt: (A OR B) AND C.
-  // A: từ 05/12; B: bật cảnh báo hạn hán/thiếu nước – El Niño;
-  // C: đã xác nhận không có cảnh báo mưa lớn. Chưa tải trạng thái mưa lớn => chưa đủ C.
+  // Chế độ 6: (A OR B) AND C AND P, theo quy ước checkbox đã xác nhận.
+  // A = 1 khi ngày đánh giá từ 05/12 trở đi.
+  // B = 1 khi checkbox hạn hán/thiếu nước – El Niño bật; B = 0 khi tắt.
+  // C = 1 khi checkbox mưa lớn TẮT (không có cảnh báo); C = 0 khi bật.
+  // P = 1 khi checkbox 'Cho phép tích nước cuối mùa lũ' bật; P = 0 khi tắt.
+  // Trạng thái chưa tải được (null) không được tự coi là checkbox OFF hoặc ON.
   // Phụ lục III: mực nước hồ Đakđrinh theo 24 thời đoạn mùa cạn.
   const dryBands=[
     [1,1,10,404.9,408.9],[1,11,20,404.9,408.9],[1,21,31,404.8,408.8],
@@ -341,8 +344,12 @@ function assessment(){
   const storageDateCondition=storageMonth===12&&storageDay>=5;
   const dryBand=dryBands.find(b=>b[0]===month&&day>=b[1]&&day<=Math.min(b[2],month===2&&b[1]===21?new Date(dateParts[0],2,0).getDate():b[2]));
   const drySeason=month>=1&&month<=8;
+  // B: tick ON = 1 (có cảnh báo hạn hán/thiếu nước – El Niño), tick OFF = 0.
   const droughtElNinoActive=DROUGHT_EL_NINO_STATE!==null&&DROUGHT_EL_NINO_STATE.enabled===true;
-  const lateFloodStorageCandidate=(storageDateCondition||droughtElNinoActive)&&noLargeRainForecast;
+  // C: tick ON cảnh báo mưa lớn = 0; tick OFF = 1 (đã xác nhận không có cảnh báo).
+  // P: chỉ kích hoạt chế độ 6 khi đã bật trạng thái cho phép tích nước cuối mùa lũ.
+  const storagePermissionActive=STORAGE_PERMISSION_STATE!==null&&STORAGE_PERMISSION_STATE.enabled===true;
+  const lateFloodStorageCandidate=(storageDateCondition||droughtElNinoActive)&&noLargeRainForecast&&storagePermissionActive;
   // Chế độ 7: vận hành bình thường mùa lũ khi đã đủ dữ liệu đánh giá và không thuộc chế độ 1–6.
   // Không kết luận bình thường nếu thiếu mốc đồng bộ, dữ liệu Q/H hạ du hoặc trạng thái hai cảnh báo.
   // Mực nước cao nhất mùa lũ theo từng thời kỳ do người dùng cung cấp.
