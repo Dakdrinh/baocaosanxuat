@@ -122,6 +122,14 @@ function forecastPanel(){
       <button class="btn" id="forecastSave">Cập nhật</button>
     </div>`:''}
   </div>
+  <h2 style="margin-top:18px">Không có mưa lũ trong 10 ngày tới (điều kiện Chế độ 6)</h2><div class="card">
+    <div id="noRain10dStatus" class="sub">Đang tải trạng thái…</div>
+    ${ROLE==='leader'?`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
+      <label style="display:flex;gap:8px;align-items:center"><input id="noRain10dOn" type="checkbox"> Không có mưa lũ trong 10 ngày tới</label>
+      <input id="noRain10dBulletin" type="text" placeholder="Số hiệu bản tin dự báo (nếu có)" style="flex:1;min-width:180px;max-width:320px;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx)">
+      <button class="btn" id="noRain10dSave">Cập nhật</button>
+    </div>`:''}
+  </div>
   <h2 style="margin-top:18px">Cho phép tích nước cuối mùa lũ</h2><div class="card">
     <div id="storageStatus" class="sub">Đang tải trạng thái cho phép tích nước…</div>
     ${ROLE==='leader'?`<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
@@ -142,6 +150,7 @@ function forecastPanel(){
 let FORECAST_STATE = null;
 let STORAGE_PERMISSION_STATE = null;
 let DROUGHT_EL_NINO_STATE = null;
+let NO_RAIN_10D_STATE = null;
 function refreshHydrologyAssessment(){
   // Replace only the suggestion card; keep the page and its existing controls intact.
   const section = document.getElementById('s-thuy-van');
@@ -282,6 +291,42 @@ async function loadDroughtElNino(){
   catch(e){const box=$('#droughtElNinoStatus');if(box)box.textContent='Không tải được trạng thái cảnh báo hạn hán / El Niño: '+errMsg(e);}
 }
 
+function renderNoRain10d(s){
+  NO_RAIN_10D_STATE = (s && typeof s==='object' && 'enabled' in s) ? s : null;
+  const box=$('#noRain10dStatus'); if(!box)return;
+  if(!NO_RAIN_10D_STATE){box.textContent='Phản hồi trạng thái mưa lũ 10 ngày tới không đúng định dạng.';return;}
+  s=NO_RAIN_10D_STATE;
+  const state=s.enabled
+    ?'<b style="color:var(--g)">ĐÃ XÁC NHẬN: KHÔNG CÓ MƯA LŨ TRONG 10 NGÀY TỚI</b>'
+    :'<b style="color:var(--o)">CHƯA XÁC NHẬN (coi như có mưa lũ trong 10 ngày tới)</b>';
+  box.innerHTML=state+(s.bulletin?`<div>Số hiệu bản tin: <b>${esc(s.bulletin)}</b></div>`:'')+(s.updated?`<div>Thời điểm cập nhật: ${esc(s.updated)}</div>`:'')+(s.updater?`<div>Người cập nhật: ${esc(s.updater)}</div>`:'');
+  const toggle=$('#noRain10dOn'), bulletin=$('#noRain10dBulletin');
+  if(toggle){toggle.checked=!!s.enabled;bulletin.value=s.bulletin||'';}
+}
+async function loadNoRain10d(){
+  const save=$('#noRain10dSave');
+  if(save&&!save.dataset.bound){
+    save.dataset.bound='1';
+    save.onclick=async()=>{
+      const toggle=$('#noRain10dOn'),input=$('#noRain10dBulletin'),status=$('#noRain10dStatus');
+      if(!toggle||!input){alert('Không tìm thấy trường cập nhật trên trang.');return;}
+      const enabled=toggle.checked,bulletin=input.value.trim();
+      save.disabled=true;save.textContent='Đang cập nhật…';
+      if(status)status.textContent='Đang gửi cập nhật lên Google Sheets…';
+      try{
+        const r=await api({act:'mua10_set',enabled:enabled,bulletin:bulletin});
+        renderNoRain10d(r);refreshHydrologyAssessment();
+        alert('Đã cập nhật trạng thái mưa lũ trong 10 ngày tới.');
+      }catch(e){
+        if(status)status.textContent='Cập nhật không thành công: '+errMsg(e);
+        alert('Không cập nhật được trạng thái mưa lũ 10 ngày tới: '+errMsg(e));
+      }finally{save.disabled=false;save.textContent='Cập nhật';}
+    };
+  }
+  try{const s=await api({act:'mua10_get'});renderNoRain10d(s);refreshHydrologyAssessment();}
+  catch(e){const box=$('#noRain10dStatus');if(box)box.textContent='Không tải được trạng thái mưa lũ 10 ngày tới: '+errMsg(e);}
+}
+
 function assessment(){
   const tv=R('ThuyVan'),dt=R('DapTran');
   const fmtTime=k=>k?`${k.slice(8,10)}/${k.slice(5,7)}/${k.slice(0,4)} ${k.slice(11,19)}`:'–';
@@ -289,11 +334,14 @@ function assessment(){
   const ta=by(tv),da=by(dt),tm=ta.at(-1),dm=da.at(-1),tmap=new Map(ta),dmap=new Map(da);
   const latestTv=tm?.[0]||'',latestDt=dm?.[0]||'',latestCommon=[...tmap.keys()].filter(k=>dmap.has(k)).sort().at(-1)||'';
   const matched=!!(latestTv&&latestDt&&latestTv===latestDt),rT=latestTv?tmap.get(latestTv):null,rD=matched?dmap.get(latestDt):null;
+  // Trạm Sơn Giang đang chạy thử nghiệm: tạm chỉ dùng số liệu Trà Khúc.
+  // Khi Sơn Giang vận hành chính thức, đổi USE_SON_GIANG thành true để dùng lại dự phòng Sơn Giang.
+  const USE_SON_GIANG=false;
   const station='TRA_KHUC',stationName=station==='TRA_KHUC'?'Trà Khúc':'Sơn Giang';
   const stationRaw=rD?(station==='TRA_KHUC'?rD[6]:rD[7]):null;
   const val=(r,i)=>r&&r[i]!==''&&r[i]!=null&&Number.isFinite(Number(String(r[i]).replace(',','.')))?N(r[i]):null;
   const stationOK=stationRaw!==''&&stationRaw!=null&&Number.isFinite(Number(String(stationRaw).replace(',','.')));
-  const v={h:val(rT,1),qMachine:val(rT,3),qOutlet:val(rT,4),qIn:val(rT,5),qDownSheet:val(rT,6),qSpill:val(rD,5),gates:[1,2,3,4].map(i=>val(rD,i)),hTra:val(rD,6),hSon:val(rD,7),station:stationOK?N(stationRaw):null};
+  const v={h:val(rT,1),qMachine:val(rT,3),qOutlet:val(rT,4),qIn:val(rT,5),qDownSheet:val(rT,6),qSpill:val(rD,5),gates:[1,2,3,4].map(i=>val(rD,i)),hTra:val(rD,6),hSon:USE_SON_GIANG?val(rD,7):null,station:stationOK?N(stationRaw):null};
   const required=[v.h,v.qMachine,v.qOutlet,v.qIn,v.qSpill,...v.gates].every(x=>x!==null);
   const calcDown=required?v.qMachine+v.qOutlet+v.qSpill:null;
   // Tổng Q dùng riêng cho logic mùa lũ; không phụ thuộc dữ liệu độ mở cửa van.
@@ -308,12 +356,21 @@ function assessment(){
   const qSpillThreshold=v.qIn!==null&&v.qMachine!==null&&v.qOutlet!==null?v.qIn-v.qMachine-v.qOutlet:null;
   // Chế độ 5: bảo đảm an toàn công trình. Kích hoạt khi H hồ đạt/vượt 410 m,
   // không phụ thuộc giới hạn mực nước theo từng thời đoạn hay mùa vận hành.
-  const safetyModeCandidate=v.h!==null&&v.h>=410;
+  // Chế độ 5 theo logic: T_lũ AND A_MNDBT (H ≥ 410 m) AND B_tăng (Q về hồ đang tăng so với bản ghi ThuyVan liền trước).
+  // Không xác định được xu hướng (thiếu bản ghi trước) thì coi là đang tăng (hướng an toàn).
+  // Ngoài mùa lũ tài liệu logic không quy định: giữ nguyên, H ≥ 410 m là kích hoạt.
+  const prevTv=ta.length>1?ta[ta.length-2][1]:null;
+  const prevQIn=val(prevTv,5);
+  const inflowRising=(v.qIn!==null&&prevQIn!==null)?v.qIn>prevQIn:null;
+  const atMNDBT=v.h!==null&&v.h>=410;
+  const inFloodMonths=latestTv?(Number(latestTv.slice(5,7))>=9&&Number(latestTv.slice(5,7))<=12):false;
+  const safetyModeCandidate=atMNDBT&&(!inFloodMonths||inflowRising!==false);
   const safetyModeInputsReady=[v.qIn,v.qMachine,v.qOutlet].every(x=>x!==null);
   // Đây là TỔNG Q tràn sau điều chỉnh, không phải phần Q tràn cần tăng thêm.
   const safetyModeTotalSpill=safetyModeInputsReady?v.qIn-v.qMachine-v.qOutlet:null;
   // Chỉ sử dụng trạng thái đã đọc trực tiếp từ API; null nghĩa là chưa tải/chưa xác nhận.
-  const noLargeRainForecast=FORECAST_STATE!==null && FORECAST_STATE.enabled===false;
+  // Chế độ 6: 'not D' lấy từ ô tick riêng 'Không có mưa lũ trong 10 ngày tới' (tick ON = 1; OFF hoặc chưa đọc được = 0).
+  const noRain10Days=NO_RAIN_10D_STATE!==null&&NO_RAIN_10D_STATE.enabled===true;
   const assessmentMonth=latestTv?Number(latestTv.slice(5,7)):0;
   const floodSeason=assessmentMonth>=9&&assessmentMonth<=12;
   const rainDataWarning=floodSeason&&FORECAST_STATE!==null&&FORECAST_STATE.enabled===true&&(!matched||v.qSpill===null||!stationOK);
@@ -335,13 +392,14 @@ function assessment(){
     [7,1,10,391.6,393.5],[7,11,20,389.4,391.4],[7,21,31,386.9,388.9],
     [8,1,10,384.2,386.3],[8,11,20,381.3,383.4],[8,21,31,379.4,381.6]
   ];
-  const sampleDate=matched?latestTv.slice(0,10):'';
+  const sampleDate=latestTv?latestTv.slice(0,10):'';
   const dateParts=sampleDate.split('-').map(Number),month=dateParts[1]||0,day=dateParts[2]||0;
   // Ngày đánh giá riêng cho chế độ 6 lấy theo bản ghi ThuyVan mới nhất;
   // chế độ này không cần dữ liệu DapTran khớp thời điểm.
   const storageDateParts=(latestTv?latestTv.slice(0,10):'').split('-').map(Number);
   const storageMonth=storageDateParts[1]||0,storageDay=storageDateParts[2]||0;
-  const storageDateCondition=storageMonth===12&&storageDay>=5;
+  const storageDateCondition=storageMonth===12&&storageDay>=5; // T_tích_bình_thường: 05/12–31/12
+  const storageEarlyDate=(storageMonth===11&&storageDay>=15)||(storageMonth===12&&storageDay<=4); // T_tích_sớm: 15/11–04/12
   const dryBand=dryBands.find(b=>b[0]===month&&day>=b[1]&&day<=Math.min(b[2],month===2&&b[1]===21?new Date(dateParts[0],2,0).getDate():b[2]));
   const drySeason=month>=1&&month<=8;
   // B: tick ON = 1 (có cảnh báo hạn hán/thiếu nước – El Niño), tick OFF = 0.
@@ -349,7 +407,8 @@ function assessment(){
   // C: tick ON cảnh báo mưa lớn = 0; tick OFF = 1 (đã xác nhận không có cảnh báo).
   // P: chỉ kích hoạt chế độ 6 khi đã bật trạng thái cho phép tích nước cuối mùa lũ.
   const storagePermissionActive=STORAGE_PERMISSION_STATE!==null&&STORAGE_PERMISSION_STATE.enabled===true;
-  const lateFloodStorageCandidate=(storageDateCondition||droughtElNinoActive)&&noLargeRainForecast&&storagePermissionActive;
+  // Chế độ 6 = not D AND E_UBND AND [T_tích_bình_thường OR (T_tích_sớm AND F_ElNino)]. Không áp dụng khi hồ đã đạt MNDBT (không thể tích thêm).
+  const lateFloodStorageCandidate=(storageDateCondition||(storageEarlyDate&&droughtElNinoActive))&&noRain10Days&&storagePermissionActive&&!atMNDBT;
   // Chế độ 7: vận hành bình thường mùa lũ khi đã đủ dữ liệu đánh giá và không thuộc chế độ 1–6.
   // Không kết luận bình thường nếu thiếu mốc đồng bộ, dữ liệu Q/H hạ du hoặc trạng thái hai cảnh báo.
   // Mực nước cao nhất mùa lũ theo từng thời kỳ do người dùng cung cấp.
@@ -362,12 +421,12 @@ function assessment(){
   // Các chế độ 2–4 vẫn dùng thứ tự ưu tiên Trà Khúc trước, Sơn Giang khi Trà Khúc thiếu dữ liệu.
   const preferredDownstreamStation=v.hTra!==null?{name:'Trà Khúc',value:v.hTra}:v.hSon!==null?{name:'Sơn Giang',value:v.hSon}:null;
   const downstreamDataReady=preferredDownstreamStation!==null;
-  const preFloodDownstreamCondition=(v.hTra!==null&&v.hTra<4.8)||(v.hSon!==null&&v.hSon<27.5);
+  const preFloodDownstreamCondition=(v.hTra!==null&&v.hTra<=4.8)||(v.hSon!==null&&v.hSon<=27.5); // C_an_toàn: Trà Khúc ≤ 4,8 m hoặc Sơn Giang ≤ 27,5 m
   const preFloodModeCandidate=floodSeason&&v.h!==null&&v.h>400&&(rainForecastActive||(v.qIn!==null&&v.qIn>=300))&&preFloodDownstreamCondition;
   const preFloodInputsReady=matched&&[v.h,v.qIn,v.qMachine,v.qOutlet,v.qSpill].every(x=>x!==null)&&preFloodDownstreamCondition;
   // Q tràn tối thiểu của hồ là 28,5 m³/s. Khi ngưỡng tính toán thấp hơn mức tối thiểu,
   // gợi ý dùng Q tràn >= 28,5 m³/s; nếu ngưỡng tính toán cao hơn thì phải lớn hơn ngưỡng đó.
-  const preFloodCalculatedSpill=preFloodInputsReady?v.qIn-v.qMachine-v.qOutlet-v.qSpill:null;
+  const preFloodCalculatedSpill=preFloodInputsReady?v.qIn-v.qMachine-v.qOutlet:null; // TỔNG Q tràn cần có (đồng nhất chế độ 4, 5)
   const preFloodQSpillThreshold=preFloodInputsReady?(v.qIn<calcDownForAssessment?28.5:Math.max(28.5,preFloodCalculatedSpill)):null;
   const preFloodSpillUsesMinimum=preFloodInputsReady&&(v.qIn<calcDownForAssessment||preFloodCalculatedSpill<28.5);
   // Chế độ hạ dần mực nước hồ: A AND (B OR (C AND D)).
@@ -380,52 +439,49 @@ function assessment(){
   );
   const gradualDrawdownStationConditionC=preferredDownstreamStation!==null&&(
     preferredDownstreamStation.name==='Trà Khúc'
-      ?preferredDownstreamStation.value>3.5&&preferredDownstreamStation.value<5.2
-      :preferredDownstreamStation.value>27.5&&preferredDownstreamStation.value<28.0
+      ?preferredDownstreamStation.value>=3.5&&preferredDownstreamStation.value<5.2
+      :preferredDownstreamStation.value>=27.5&&preferredDownstreamStation.value<28.0
   );
   const gradualDrawdownModeCandidate=floodSeason&&floodMaxLevel!==null&&v.h!==null&&v.h>floodMaxLevel&&(
     gradualDrawdownStationConditionB||(gradualDrawdownStationConditionC&&rainForecastActive)
   );
   const gradualDrawdownInputsReady=matched&&[v.h,v.qIn,v.qMachine,v.qOutlet,v.qSpill].every(x=>x!==null);
   const gradualDrawdownSpillThreshold=gradualDrawdownInputsReady?v.qIn-v.qMachine-v.qOutlet:null;
-  // Chế độ 2: A AND (B OR C OR D).
-  // A: H hồ > 400 m; B: Trà Khúc < 5,2 m hoặc Sơn Giang < 28,0 m;
-  // C: H hồ = 410 m; D: 300 <= Q về <= 600 m³/s.
+  // Chế độ 2 = A_>Bảng2 AND (C_đệm OR B_lũ_vừa OR A_MNDBT).
+  // A: H hồ > 400 m; C_đệm: Trà Khúc trong (4,8; 5,2) m hoặc Sơn Giang trong (27,5; 28,0) m;
+  // B_lũ_vừa: 300 <= Q về <= 600 m³/s; A_MNDBT: H hồ đạt 410 m.
   // Ưu tiên Trà Khúc; chỉ sử dụng Sơn Giang khi Trà Khúc không có dữ liệu.
   const mode2DownstreamCondition=preferredDownstreamStation!==null&&(
-    preferredDownstreamStation.name==='Trà Khúc'?preferredDownstreamStation.value<5.2:preferredDownstreamStation.value<28.0
+    preferredDownstreamStation.name==='Trà Khúc'?(preferredDownstreamStation.value>4.8&&preferredDownstreamStation.value<5.2):(preferredDownstreamStation.value>27.5&&preferredDownstreamStation.value<28.0)
   );
-  const mode2Level410=v.h!==null&&Math.abs(v.h-410)<1e-6;
+  const mode2Level410=v.h!==null&&v.h>=410;
   const mode2InflowBand=v.qIn!==null&&v.qIn>=300&&v.qIn<=600;
   const mode2Candidate=floodSeason&&v.h!==null&&v.h>400&&(mode2DownstreamCondition||mode2Level410||mode2InflowBand);
-  // Chế độ 3: A AND (B OR C OR D).
-  // A: H hồ > 400 m; B: Trà Khúc > 5,2 m hoặc Sơn Giang > 28,0 m;
-  // C: Q về hồ > 600 m³/s; D: H hồ < 410 m.
+  // Chế độ 3 = A_>Bảng2 AND NOT A_MNDBT AND (C_Bảng3 OR B_lũ_lớn).
+  // A: H hồ > 400 m; NOT A_MNDBT: H hồ < 410 m; C_Bảng3: Trà Khúc ≥ 5,2 m hoặc Sơn Giang ≥ 28,0 m (không đặt cận trên);
+  // B_lũ_lớn: Q về hồ > 600 m³/s.
   // Ưu tiên Trà Khúc; chỉ dùng Sơn Giang khi Trà Khúc không có dữ liệu.
   const mode3DownstreamCondition=preferredDownstreamStation!==null&&(
-    preferredDownstreamStation.name==='Trà Khúc'?preferredDownstreamStation.value>5.2:preferredDownstreamStation.value>28.0
+    preferredDownstreamStation.name==='Trà Khúc'?preferredDownstreamStation.value>=5.2:preferredDownstreamStation.value>=28.0
   );
   const mode3HighInflow=v.qIn!==null&&v.qIn>600;
   const mode3Below410=v.h!==null&&v.h<410;
-  const mode3Candidate=floodSeason&&v.h!==null&&v.h>400&&(mode3DownstreamCondition||mode3HighInflow||mode3Below410);
+  const mode3Candidate=floodSeason&&v.h!==null&&v.h>400&&mode3Below410&&(mode3DownstreamCondition||mode3HighInflow);
   const mode3InputsReady=matched&&[v.h,v.qIn,v.qMachine,v.qOutlet,v.qSpill].every(x=>x!==null);
   const mode3SpillThreshold=mode3InputsReady?v.qIn-v.qMachine-v.qOutlet:null;
   const mode2InputsReady=matched&&[v.h,v.qIn,v.qMachine,v.qOutlet,v.qSpill].every(x=>x!==null);
   const mode2SpillMin=mode2InputsReady?Math.max(0,0.9*v.qIn-v.qMachine-v.qOutlet):null;
   const mode2SpillMax=mode2InputsReady?1.1*v.qIn-v.qMachine-v.qOutlet:null;
-  // THỨ TỰ ƯU TIÊN: An toàn công trình luôn đứng đầu.
-  // Ngoại lệ ưu tiên đặc biệt: khi checkbox "Cho phép tích nước cuối mùa lũ" bật
-  // và toàn bộ điều kiện Mode 6 (A OR B) AND C AND P thỏa mãn, Mode 6 được chọn
-  // trước các chế độ vận hành thông thường 1–5.
-  // Nếu không có ngoại lệ Mode 6: 1 Hạ thấp mực nước đón lũ; 2 Giảm lũ hạ du;
-  // 3 Duy trì mực nước; 4 Hạ dần mực nước; 5 Tích nước cuối mùa lũ; 6 Bình thường mùa lũ.
-  const selectedLateFloodStorageMode=!safetyModeCandidate&&lateFloodStorageCandidate;
-  const selectedPreFloodMode=!safetyModeCandidate&&!selectedLateFloodStorageMode&&preFloodModeCandidate;
-  const selectedMode3=!safetyModeCandidate&&!selectedLateFloodStorageMode&&!selectedPreFloodMode&&mode3Candidate;
-  const selectedMode2=!safetyModeCandidate&&!selectedLateFloodStorageMode&&!selectedPreFloodMode&&!selectedMode3&&mode2Candidate;
-  const selectedGradualDrawdownMode=!safetyModeCandidate&&!selectedLateFloodStorageMode&&!selectedPreFloodMode&&!selectedMode3&&!selectedMode2&&gradualDrawdownModeCandidate;
-  const normalFloodInputsReady=floodSeason&&matched&&[v.h,v.qIn,v.qMachine,v.qOutlet,v.qSpill].every(x=>x!==null)&&downstreamDataReady&&FORECAST_STATE!==null&&DROUGHT_EL_NINO_STATE!==null;
-  const normalFloodModeCandidate=normalFloodInputsReady&&!safetyModeCandidate&&!preFloodModeCandidate&&!gradualDrawdownModeCandidate&&!mode3Candidate&&!mode2Candidate&&!lateFloodStorageCandidate;
+  // THỨ TỰ ƯU TIÊN THỰC TẾ (theo khối hiển thị bên dưới):
+  // Chế độ 5 (an toàn công trình) → mùa cạn → Chế độ 6 (tích nước cuối mùa lũ) → Chế độ 1 (hạ mực nước đón lũ)
+  // → hạ dần mực nước hồ → Chế độ 3 (giảm lũ hạ du) → Chế độ 2 (duy trì mực nước) → Chế độ 7 (bình thường mùa lũ).
+  const normalFloodInputsReady=floodSeason&&matched&&[v.h,v.qIn,v.qMachine,v.qOutlet,v.qSpill].every(x=>x!==null)&&downstreamDataReady&&FORECAST_STATE!==null&&DROUGHT_EL_NINO_STATE!==null&&STORAGE_PERMISSION_STATE!==null&&NO_RAIN_10D_STATE!==null;
+  // Chế độ 7 = T_lũ AND NOT A_>Bảng1 AND NOT (D OR B_lũ_về): H ≤ Bảng 1, không dự báo mưa lũ, Q về < 300 m³/s.
+  const mode7Conditions=floodMaxLevel!==null&&v.h!==null&&v.h<=floodMaxLevel&&!rainForecastActive&&v.qIn!==null&&v.qIn<300;
+  const otherModeMatched=safetyModeCandidate||preFloodModeCandidate||gradualDrawdownModeCandidate||mode3Candidate||mode2Candidate||lateFloodStorageCandidate;
+  const normalFloodModeCandidate=normalFloodInputsReady&&!otherModeMatched&&mode7Conditions;
+  // Đủ dữ liệu nhưng không thỏa chế độ nào trong 7 chế độ.
+  const noModeMatched=normalFloodInputsReady&&!otherModeMatched&&!mode7Conditions;
   const periodI=drySeason&&([[5,5,6,10],[7,1,8,20]].some(([m1,d1,m2,d2])=>(month>m1||month===m1&&day>=d1)&&(month<m2||month===m2&&day<=d2)));
   const hBandState=!dryBand||v.h===null?null:v.h>dryBand[4]?'above':v.h<dryBand[3]?'below':'within';
   const dryRelease=periodI
@@ -526,6 +582,7 @@ function assessment(){
         <p class="hv-intro"><b>Theo các tình huống trong Quyết định 2137.</b><br>Gợi ý Q xả tràn</p>
         <div class="hv-state-summary" aria-label="Trạng thái cảnh báo và cho phép đọc từ Google Sheets">
           <div class="hv-state-item"><span class="hv-state-name">Cảnh báo mưa lớn</span>${FORECAST_STATE===null?'<span class="hv-state-pill hv-state-unknown">CHƯA ĐỌC ĐƯỢC</span>':FORECAST_STATE.enabled?'<span class="hv-state-pill hv-state-on">ĐÃ BẬT</span>':'<span class="hv-state-pill hv-state-off">CHƯA BẬT</span>'}</div>
+          <div class="hv-state-item"><span class="hv-state-name">Không có mưa lũ 10 ngày tới</span>${NO_RAIN_10D_STATE===null?'<span class="hv-state-pill hv-state-unknown">CHƯA ĐỌC ĐƯỢC</span>':NO_RAIN_10D_STATE.enabled?'<span class="hv-state-pill hv-state-allow">ĐÃ XÁC NHẬN</span>':'<span class="hv-state-pill hv-state-deny">CHƯA XÁC NHẬN</span>'}</div>
           <div class="hv-state-item"><span class="hv-state-name">Cho phép tích nước</span>${STORAGE_PERMISSION_STATE===null?'<span class="hv-state-pill hv-state-unknown">CHƯA ĐỌC ĐƯỢC</span>':STORAGE_PERMISSION_STATE.enabled?'<span class="hv-state-pill hv-state-allow">ĐÃ CHO PHÉP</span>':'<span class="hv-state-pill hv-state-deny">CHƯA CHO PHÉP</span>'}</div>
           <div class="hv-state-item"><span class="hv-state-name">Hạn hán / thiếu nước – El Niño</span>${DROUGHT_EL_NINO_STATE===null?'<span class="hv-state-pill hv-state-unknown">CHƯA ĐỌC ĐƯỢC</span>':DROUGHT_EL_NINO_STATE.enabled?'<span class="hv-state-pill hv-state-on">ĐÃ BẬT</span>':'<span class="hv-state-pill hv-state-off">CHƯA BẬT</span>'}</div>
         </div>
@@ -535,7 +592,7 @@ function assessment(){
             ? (safetyModeInputsReady&&safetyModeTotalSpill>=0
                 ? `<div class="hv-mode">CHẾ ĐỘ 5 – VẬN HÀNH BẢO ĐẢM AN TOÀN CÔNG TRÌNH</div>
                    <div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Vận hành bảo đảm an toàn công trình</div><div class="hv-storage-value">Q tràn = ${f(safetyModeTotalSpill,2)} m³/s</div><div class="hv-storage-note">Đây là tổng Q tràn sau điều chỉnh. Q tràn hiện tại là ${f(v.qSpill,2)} m³/s; trưởng ca xem xét điều chỉnh đến giá trị gợi ý để tổng Q xả bằng Q về hồ.</div></div>
-                   <div class="hv-formula">Điều kiện nhận diện: mực nước hồ (${f(v.h,2)} m) đạt hoặc vượt 410 m; không xét giới hạn mực nước theo từng thời đoạn. Công thức: Q về hồ − Q chạy máy − Q ống xả.</div>`
+                   <div class="hv-formula">Điều kiện nhận diện: mực nước hồ (${f(v.h,2)} m) đạt hoặc vượt 410 m${inFloodMonths?(inflowRising===null?' và chưa xác định được xu hướng Q về hồ (coi là đang tăng)':` và Q về hồ đang tăng (${f(v.qIn,1)} so với ${f(prevQIn,1)} m³/s ở bản ghi trước)`):' (ngoài mùa lũ)'}; không xét giới hạn mực nước theo từng thời đoạn. Công thức: Q về hồ − Q chạy máy − Q ống xả.</div>`
                 : `<div class="hv-mode">CHẾ ĐỘ 5 – VẬN HÀNH BẢO ĐẢM AN TOÀN CÔNG TRÌNH</div><div class="hv-missing">${safetyModeInputsReady?'Giá trị Q tràn mục tiêu tính được nhỏ hơn 0. Không thể đưa ra gợi ý Q tràn không âm; cần kiểm tra số liệu và phương án vận hành.':'Đã kích hoạt chế độ 5 nhưng thiếu Q về hồ, Q chạy máy hoặc Q ống xả để tính tổng Q tràn sau điều chỉnh.'}</div>`)
             : drySeason
             ? `<div class="hv-mode">CHẾ ĐỘ MÙA CẠN – ${periodI?'THỜI ĐOẠN I':'THỜI ĐOẠN II'}</div>
@@ -545,13 +602,13 @@ function assessment(){
               <div class="hv-formula">${month===1||(month===2&&day<=15)?'Giai đoạn 01/01–15/02: vận hành linh hoạt, không để mực nước hồ thấp hơn giới hạn dưới của Phụ lục III; tổng lưu lượng xả trung bình ngày không nhỏ hơn 10 m³/s.':periodI?'Thời đoạn I: tổng lưu lượng xả trung bình ngày theo trạng thái mực nước nêu trên; bảo đảm thời gian xả theo quy định.':'Thời đoạn II: tổng lưu lượng xả trung bình ngày theo trạng thái mực nước nêu trên; bảo đảm thời gian xả theo quy định.'}</div>
               <div class="hv-warnbox">Các mức trên là <b>tổng lưu lượng xả trung bình ngày</b>, không phải Q tức thời và không phải riêng Q xả tràn. Vì vậy Dashboard không lấy Q chạy máy, Q ống xả và Q tràn tức thời tại mốc này để kết luận đạt/chưa đạt chỉ tiêu ngày hoặc tự động đưa ra lệnh mở cửa van.</div>`
             : lateFloodStorageCandidate
-              ? `<div class="hv-mode">MÙA LŨ (01/09–31/12)</div><div class="hv-mode">CHẾ ĐỘ 6 – VẬN HÀNH TÍCH NƯỚC CUỐI MÙA LŨ</div><div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Đã bật cho phép tích nước cuối mùa lũ; ngày/cảnh báo và trạng thái không có cảnh báo mưa lớn đều thỏa mãn.</div><div class="hv-storage-label">Gợi ý Q xả tràn</div><div class="hv-storage-value">Q tràn = 0 m³/s.</div></div>`
+              ? `<div class="hv-mode">MÙA LŨ (01/09–31/12)</div><div class="hv-mode">CHẾ ĐỘ 6 – VẬN HÀNH TÍCH NƯỚC CUỐI MÙA LŨ</div><div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Đã có văn bản đồng ý cho phép tích nước; ${storageDateCondition?'thời kỳ bình thường (từ 05/12)':'thời kỳ tích nước sớm (15/11–04/12) có cảnh báo hạn hán / El Niño'}; đã xác nhận không có mưa lũ trong 10 ngày tới.</div><div class="hv-storage-label">Gợi ý Q xả tràn</div><div class="hv-storage-value">Q tràn = 0 m³/s.</div></div>`
               : `<div class="hv-mode">MÙA LŨ (01/09–31/12)</div>
               ${preFloodModeCandidate
                 ? (preFloodInputsReady
                     ? `<div class="hv-mode">VẬN HÀNH HẠ MỰC NƯỚC HỒ ĐÓN LŨ</div>
                        <div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Vận hành hạ mực nước hồ đón lũ</div><div class="hv-storage-value">Q tràn ${preFloodSpillUsesMinimum?'&gt;=':'&gt;'} ${f(preFloodQSpillThreshold,2)} m³/s</div><div class="hv-storage-note">${v.qIn<calcDownForAssessment?'Q về hồ nhỏ hơn tổng Q về hạ du hiện tại. Áp dụng mức Q xả tràn nhỏ nhất của hồ là 28,5 m³/s.':preFloodSpillUsesMinimum?'Ngưỡng Q tràn tính toán thấp hơn mức xả tràn tối thiểu của hồ; áp dụng Q tràn tối thiểu 28,5 m³/s.':`Tổng Q xả sau khi tăng tràn phải lớn hơn ${f(v.qIn,2)} m³/s.`}</div></div>
-                       <div class="hv-formula">Điều kiện nhận diện: H hồ &gt; 400 m; có dự báo mưa lớn hoặc Q về hồ ≥ 300 m³/s; đồng thời H Trà Khúc &lt; 4,8 m hoặc H Sơn Giang &lt; 27,5 m. Số liệu hiện tại: H Trà Khúc ${v.hTra===null?'chưa có dữ liệu':f(v.hTra,2)+' m'}, H Sơn Giang ${v.hSon===null?'chưa có dữ liệu':f(v.hSon,2)+' m'}.${floodMaxLevel!==null?` Mực nước cao nhất theo thời kỳ: <b>${f(floodMaxLevel,1)} m</b>.`:''}</div>`
+                       <div class="hv-formula">Điều kiện nhận diện: H hồ &gt; 400 m; có dự báo mưa lớn hoặc Q về hồ ≥ 300 m³/s; đồng thời H Trà Khúc ≤ 4,8 m${USE_SON_GIANG?' hoặc H Sơn Giang ≤ 27,5 m':''}. Số liệu hiện tại: H Trà Khúc ${v.hTra===null?'chưa có dữ liệu':f(v.hTra,2)+' m'}${USE_SON_GIANG?`, H Sơn Giang ${v.hSon===null?'chưa có dữ liệu':f(v.hSon,2)+' m'}`:''}.${floodMaxLevel!==null?` Mực nước cao nhất theo thời kỳ: <b>${f(floodMaxLevel,1)} m</b>.`:''}</div>`
                     : `<div class="hv-mode">VẬN HÀNH HẠ MỰC NƯỚC HỒ ĐÓN LŨ</div><div class="hv-missing">Đã thỏa điều kiện nhận diện chế độ 1 nhưng chưa đủ dữ liệu đồng bộ để tính Q tràn gợi ý. Cần kiểm tra thời điểm ThuyVan/DapTran và các thông số Q.</div>`)
                 : gradualDrawdownModeCandidate
                   ? (gradualDrawdownInputsReady
@@ -566,7 +623,7 @@ function assessment(){
                     ? (mode3SpillThreshold>0
                       ? `<div class="hv-mode">CHẾ ĐỘ 3 – VẬN HÀNH GIẢM LŨ (CẮT LŨ) CHO HẠ DU</div>
                          <div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Vận hành giảm lũ (cắt lũ) cho hạ du</div><div class="hv-storage-value">Q tràn &lt; ${f(mode3SpillThreshold,2)} m³/s</div><div class="hv-storage-note">Tổng Q xả phải nhỏ hơn ${f(v.qIn,2)} m³/s để giữ lại một phần lượng nước đến hồ.</div></div>
-                         <div class="hv-formula">Điều kiện nhận diện: mực nước hồ &gt; 400 m và (${mode3DownstreamCondition?`mực nước trạm ${preferredDownstreamStation.name} vượt ngưỡng ${preferredDownstreamStation.name==='Trà Khúc'?'5,2':'28,0'} m`:''}${mode3DownstreamCondition&&mode3HighInflow?' hoặc ':''}${mode3HighInflow?'Q về hồ &gt; 600 m³/s':''}${(mode3DownstreamCondition||mode3HighInflow)&&mode3Below410?' hoặc ':''}${mode3Below410?'mực nước hồ &lt; 410 m':''}).${preferredDownstreamStation?` Dữ liệu hạ du ưu tiên đang sử dụng: trạm ${preferredDownstreamStation.name} (${f(preferredDownstreamStation.value,2)} m).`:''}</div>`
+                         <div class="hv-formula">Điều kiện nhận diện: mực nước hồ &gt; 400 m, chưa đạt MNDBT (&lt; 410 m) và (${mode3DownstreamCondition?`mực nước trạm ${preferredDownstreamStation.name} đạt ngưỡng ${preferredDownstreamStation.name==='Trà Khúc'?'5,2':'28,0'} m trở lên`:''}${mode3DownstreamCondition&&mode3HighInflow?' hoặc ':''}${mode3HighInflow?'Q về hồ &gt; 600 m³/s':''}).${preferredDownstreamStation?` Dữ liệu hạ du ưu tiên đang sử dụng: trạm ${preferredDownstreamStation.name} (${f(preferredDownstreamStation.value,2)} m).`:''}</div>`
                       : `<div class="hv-mode">CHẾ ĐỘ 3 – VẬN HÀNH GIẢM LŨ (CẮT LŨ) CHO HẠ DU</div><div class="hv-missing">Điều kiện nhận diện chế độ 3 đã thỏa mãn nhưng Q về hồ không lớn hơn tổng Q chạy máy và Q ống xả. Không có khoảng Q tràn không âm nào đáp ứng điều kiện tổng Q xả nhỏ hơn Q về hồ.</div>`)
                     : `<div class="hv-mode">CHẾ ĐỘ 3 – VẬN HÀNH GIẢM LŨ (CẮT LŨ) CHO HẠ DU</div><div class="hv-missing">Đã thỏa điều kiện nhận diện chế độ 3 nhưng chưa đủ dữ liệu đồng bộ để tính ngưỡng Q tràn. Cần kiểm tra thời điểm ThuyVan/DapTran và các thông số Q.</div>`)
                 : mode2Candidate
@@ -575,13 +632,16 @@ function assessment(){
                        ${mode2SpillMax<0
                          ? `<div class="hv-missing">Q chạy máy và Q ống xả hiện tại đã lớn hơn giới hạn trên 110% Q về hồ. Không thể đưa tổng Q xả về dải ±10% bằng cách tăng Q tràn; cần đánh giá lại phương án vận hành theo quy trình được duyệt.</div>`
                          : `<div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Vận hành duy trì mực nước hồ</div><div class="hv-storage-value">Q tràn: ${f(mode2SpillMin,2)} – ${f(mode2SpillMax,2)} m³/s</div><div class="hv-storage-note">Điều chỉnh Q tràn trong khoảng trên để tổng Q xả nằm trong dải ±10% Q về hồ.</div></div>`}
-                       <div class="hv-formula">Điều kiện nhận diện: mực nước hồ &gt; 400 m và (mực nước ${preferredDownstreamStation?preferredDownstreamStation.name+' '+(preferredDownstreamStation.name==='Trà Khúc'?'&lt; 5,2 m':'&lt; 28,0 m'):'hạ du chưa có dữ liệu'} hoặc mực nước hồ = 410 m hoặc 300 ≤ Q về hồ ≤ 600 m³/s).${preferredDownstreamStation?` Dữ liệu hạ du đang sử dụng: trạm ${preferredDownstreamStation.name} (${f(preferredDownstreamStation.value,2)} m).`:''}</div>`
+                       <div class="hv-formula">Điều kiện nhận diện: mực nước hồ &gt; 400 m và (mực nước ${preferredDownstreamStation?preferredDownstreamStation.name+' '+(preferredDownstreamStation.name==='Trà Khúc'?'trong khoảng (4,8; 5,2) m':'trong khoảng (27,5; 28,0) m'):'hạ du chưa có dữ liệu'} hoặc mực nước hồ đạt MNDBT 410 m hoặc 300 ≤ Q về hồ ≤ 600 m³/s).${preferredDownstreamStation?` Dữ liệu hạ du đang sử dụng: trạm ${preferredDownstreamStation.name} (${f(preferredDownstreamStation.value,2)} m).`:''}</div>`
                     : `<div class="hv-mode">CHẾ ĐỘ 2 – VẬN HÀNH DUY TRÌ MỰC NƯỚC HỒ</div><div class="hv-missing">Đã thỏa điều kiện nhận diện chế độ 2 nhưng chưa đủ dữ liệu đồng bộ để tính khoảng Q tràn gợi ý.</div>`)
                 : normalFloodModeCandidate
                     ? `<div class="hv-mode">CHẾ ĐỘ 7 – VẬN HÀNH TRONG ĐIỀU KIỆN BÌNH THƯỜNG MÙA LŨ</div>
-                       <div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Vận hành trong điều kiện bình thường mùa lũ.</div><div class="hv-storage-label">Gợi ý Q xả tràn</div><div class="hv-storage-note">Chế độ 7 được xác định là trường hợp còn lại sau khi đã đánh giá và loại trừ các chế độ 1–6. Dashboard chưa đưa ra giá trị Q tràn cố định; trưởng ca căn cứ tình hình thủy văn và quy trình vận hành được duyệt.</div></div>`
-                    : `<div class="hv-calc">Chưa đủ cơ sở để xác định chế độ vận hành mùa lũ.</div>
-                       <div class="hv-warnbox">Cần dữ liệu ThuyVan và DapTran khớp thời điểm, mực nước hồ, các lưu lượng Q, ít nhất một mực nước hạ du hợp lệ và trạng thái đã xác nhận của cảnh báo mưa lớn तथा cảnh báo hạn hán/thiếu nước – El Niño để loại trừ đầy đủ các chế độ 1–6. Không tự động kết luận chế độ bình thường khi thiếu dữ liệu.</div>`}`}` }
+                       <div class="hv-storage-card"><div class="hv-storage-title">Kết quả gợi ý</div><div class="hv-storage-note">Vận hành trong điều kiện bình thường mùa lũ.</div><div class="hv-storage-label">Gợi ý Q xả tràn</div><div class="hv-storage-note">Thỏa điều kiện: mực nước hồ không vượt mực nước cao nhất theo thời kỳ (${f(floodMaxLevel,1)} m), không có dự báo mưa lũ và Q về hồ &lt; 300 m³/s. Chủ động phát điện, tổng Q xả trung bình ngày ≥ 10 m³/s. Dashboard chưa đưa ra giá trị Q tràn cố định; trưởng ca căn cứ tình hình thủy văn và quy trình vận hành được duyệt.</div></div>`
+                    : noModeMatched
+                      ? `<div class="hv-calc">Đủ dữ liệu nhưng điều kiện hiện tại không thuộc chế độ nào trong 7 chế độ.</div>
+                       <div class="hv-warnbox">Số liệu hiện tại: H hồ ${f(v.h,2)} m (mực nước cao nhất theo thời kỳ ${floodMaxLevel!==null?f(floodMaxLevel,1)+' m':'–'}), Q về hồ ${f(v.qIn,1)} m³/s, ${rainForecastActive?'có':'không có'} dự báo mưa lớn, hạ du ${preferredDownstreamStation?preferredDownstreamStation.name+' '+f(preferredDownstreamStation.value,2)+' m':'chưa có dữ liệu'}. Các điều kiện này không khớp chế độ nào; trưởng ca căn cứ quy trình vận hành được duyệt.</div>`
+                      : `<div class="hv-calc">Chưa đủ cơ sở để xác định chế độ vận hành mùa lũ.</div>
+                       <div class="hv-warnbox">Cần dữ liệu ThuyVan và DapTran khớp thời điểm, mực nước hồ, các lưu lượng Q, ít nhất một mực nước hạ du hợp lệ và trạng thái đã xác nhận của cảnh báo mưa lớn तथा cảnh báo hạn hán/thiếu nước – El Niño để loại trừ đầy đủ các chế độ 1–6 (gồm cả trạng thái cho phép tích nước). Không tự động kết luận chế độ bình thường khi thiếu dữ liệu.</div>`}`}` }
       </section>
       </div>
     </div>
@@ -601,7 +661,7 @@ function initSL(){const a=R('SanLuongDien'),d0=String((last(a)||[])[0]||'').slic
 const views={
 'tong-quan':['Tổng quan',['staff','leader'],()=>{const dv=R('ThuyVanNgay'),L1=ROLE=='leader',z=L1?last(R('SanLuongDien')):null,d0=String(z?z[0]:(last(dv)||[])[0]||''),y=dv.find(r=>String(r[0]).slice(0,10)==d0.slice(0,10))||last(dv)||[];let s=srch('Tra cứu theo ngày','sd','sb')+'<div id="sres"></div>'+`<h2>Báo cáo vận hành ngày ${d0?D(d0):''}</h2>`;if(L1&&z){const pc=N(z[5])/plan()*100;s+=`<div class="grid g3">${card('Sản lượng ngày (thương mại)',F(N(z[3])),'MWh')}${card('Lũy kế tháng',F(N(z[4])),'MWh')}${card('Lũy kế năm',F(N(z[5])),'MWh','<div class="sub">đạt '+F(pc,1)+'% kế hoạch năm</div>')}</div>`}return s+`<div class="grid g4">${card('Mực nước hồ cuối ngày',F(N(y[1]),2),'m')}${card('Q về TB ngày',F(N(y[2]),1),'m³/s')}${card('Q chạy máy TB ngày',F(N(y[3]),1),'m³/s')}${card('Q xả tràn TB ngày',F(N(y[5]),1),'m³/s')}</div>`+(L1?`<h2>Biểu đồ sản lượng thương mại (MWh)</h2>${cv('a1')}`:'')+`<h2>Q về hồ và Q chạy máy hôm nay (m³/s)</h2>${cv('a2')}`},()=>{initDay();const hd=hday();if(ROLE=='leader')ch('a1','bar',R('SanLuongDien').slice(-30).map(r=>DM(r[0])),[{label:'Thương mại',data:R('SanLuongDien').slice(-30).map(r=>N(r[3]))}]);ch('a2','line',hd.map(x=>x.t.slice(11,16)),[{label:'Q về',data:hd.map(x=>x.qv)},{label:'Q chạy máy',data:hd.map(x=>x.qm)}],hd.length<4?3:0)}],
 'san-luong':['Sản lượng',['leader'],()=>{const a=R('SanLuongDien'),z=last(a)||[],pl=plan(),y=N(z[5]),pc=y/pl*100;return`<h2>Tra cứu sản lượng theo ngày</h2>${srch('Chọn ngày cần tra cứu','sld','slb')}<div id="slres"></div><h2>Sản lượng ngày ${D(z[0]||'0000-00-00')}</h2><div class="grid">${card('Đầu cực',F(N(z[1])),'MWh')}${card('Trạm 110kV',F(N(z[2])),'MWh')}${card('Thương mại',F(N(z[3])),'MWh')}</div><div class="grid">${card('Lũy kế tháng',F(N(z[4])),'MWh')}${card('Lũy kế năm',F(y),'MWh')}${card('Từ khi vận hành',F(N(z[6])),'MWh')}</div><h2>Mức độ hoàn thành chỉ tiêu năm</h2><div class="card"><div class="bar"><i style="width:${Math.min(100,pc)}%"></i></div><div class="sub">${F(y)} / ${F(pl)} MWh, đạt ${F(pc,1)}%${pc>=100?', vượt kế hoạch '+F(y-pl)+' MWh':', còn thiếu '+F(pl-y)+' MWh'}</div></div><h2>Sản lượng ngày (MWh)</h2>${cv('b1')}<h2>Số liệu chi tiết</h2>${tbl(['Ngày','Đầu cực','Trạm 110kV','Thương mại','Lũy kế tháng','Lũy kế năm','Từ khi vận hành'],a.slice(-10).reverse().map(r=>[D(r[0]),F(N(r[1])),F(N(r[2])),F(N(r[3])),F(N(r[4])),F(N(r[5])),F(N(r[6]))]))}`},()=>{initSL();const a=R('SanLuongDien').slice(-30);ch('b1','bar',a.map(r=>DM(r[0])),[{label:'Đầu cực',data:a.map(r=>N(r[1]))},{label:'110kV',data:a.map(r=>N(r[2]))},{label:'Thương mại',data:a.map(r=>N(r[3]))}])}],
-'thuy-van':['Thuỷ văn',['staff','leader'],()=>{const hd=hday();if(!hd.length)return'<p>Chưa có số liệu thuỷ văn hồ chứa.</p>'+spillway()+forecastPanel()+assessment();const L=last(hd);return`<h2>Tình hình hồ lúc ${TH(L.t)}</h2><div class="card">${dam(L.h,[L.qv,L.qm,L.qt,L.qo],L.pc)}</div>`+spillway()+forecastPanel()+assessment()+`<h2>Số liệu từ ${TH(hd[0].t)} đến ${TH(L.t)}</h2>${tbl(['Thời gian','Mực nước hồ (m)','Q về hồ (m³/s)','Q chạy máy (m³/s)','Q xả tràn (m³/s)','Q ống xả (m³/s)','Dung tích còn trống (triệu m³)','Dung tích toàn bộ (triệu m³)','Dung tích hữu ích (triệu m³)','Tỉ lệ so với MNDBT 410m (%)'],hd.slice().reverse().map(x=>[T(x.t),F(x.h,2),F(x.qv,1),F(x.qm,1),F(x.qt,1),F(x.qo,2),F(x.vt/1e6,2),F(x.vn/1e6,2),F(x.vh/1e6,2),F(x.pc,2)]))}`},async()=>{await Promise.allSettled([loadForecast(),loadStoragePermission(),loadDroughtElNino()]);requestAnimationFrame(()=>refreshHydrologyAssessment());}],
+'thuy-van':['Thuỷ văn',['staff','leader'],()=>{const hd=hday();if(!hd.length)return'<p>Chưa có số liệu thuỷ văn hồ chứa.</p>'+spillway()+forecastPanel()+assessment();const L=last(hd);return`<h2>Tình hình hồ lúc ${TH(L.t)}</h2><div class="card">${dam(L.h,[L.qv,L.qm,L.qt,L.qo],L.pc)}</div>`+spillway()+forecastPanel()+assessment()+`<h2>Số liệu từ ${TH(hd[0].t)} đến ${TH(L.t)}</h2>${tbl(['Thời gian','Mực nước hồ (m)','Q về hồ (m³/s)','Q chạy máy (m³/s)','Q xả tràn (m³/s)','Q ống xả (m³/s)','Dung tích còn trống (triệu m³)','Dung tích toàn bộ (triệu m³)','Dung tích hữu ích (triệu m³)','Tỉ lệ so với MNDBT 410m (%)'],hd.slice().reverse().map(x=>[T(x.t),F(x.h,2),F(x.qv,1),F(x.qm,1),F(x.qt,1),F(x.qo,2),F(x.vt/1e6,2),F(x.vn/1e6,2),F(x.vh/1e6,2),F(x.pc,2)]))}`},async()=>{await Promise.allSettled([loadForecast(),loadStoragePermission(),loadDroughtElNino(),loadNoRain10d()]);requestAnimationFrame(()=>refreshHydrologyAssessment());}],
 'tb-ngay':['Thủy văn TB ngày',['staff','leader'],()=>{const a=R('ThuyVanNgay'),z=last(a);if(!z)return'<p>Chưa có số liệu.</p>';return`<h2>Ngày tính trung bình: ${D(z[0])}</h2><div class="grid">${card('Q về TB ngày',F(N(z[2]),1),'m³/s')}${card('Q chạy máy TB ngày',F(N(z[3]),1),'m³/s')}${card('Q xả tràn TB ngày',F(N(z[5]),1),'m³/s')}${card('Mực nước cuối ngày',F(N(z[1]),2),'m')}</div><h2>10 ngày gần nhất</h2>${tbl(['Ngày','Q về TB (m³/s)','Q chạy máy TB (m³/s)','Q xả tràn TB (m³/s)','Mực nước cuối ngày (m)'],a.slice(-10).reverse().map(r=>[D(r[0]),F(N(r[2]),1),F(N(r[3]),1),F(N(r[5]),1),F(N(r[1]),2)]))}`},()=>{}],
 'qc':['Sản lượng hợp đồng',['leader'],()=>{const a=R('SanLuongDienHopDong');return srch('Tra cứu theo ngày','qd','qb')+`<div class="grid" id="qk"></div><h2>Sản lượng hợp đồng theo chu kỳ 30 phút (MWh)</h2>${tbl(['Ngày','Tổng ngày',...Array.from({length:48},(_,i)=>'Chu kỳ '+(i+1))],a.map(r=>[D(r[0]),F(N(r[1])),...r.slice(2,50).map(x=>x===''?'–':F(N(x)))]))}<h2>Qc theo ngày trong tháng (MWh)</h2>${cv('e2')}`},()=>{const a=R('SanLuongDienHopDong'),td=ymd(new Date());$('#qd').value=SR.qc?SR.qc.body.date:(a.some(r=>r[0].slice(0,10)==td)?td:a.length?a[0][0].slice(0,10):td);$('#qb').onclick=()=>run('qc',{act:'qc',date:$('#qd').value},'qk',rQc);if(SR.qc)rQc(SR.qc.j,SR.qc.body);else{const d=$('#qd').value,r=a.find(x=>x[0].slice(0,10)==d);rQc({day:r?r[1]:null,month:a.length?sum(a.map(x=>N(x[1]))):null},{date:d})}if(a.length)ch('e2','bar',a.map(r=>r[0].slice(8,10)),[{label:'Qc ngày',data:a.map(r=>N(r[1]))}])}],
 'thi-truong':['Thị trường điện',['leader'],()=>{const a=MK();if(!a.length)return'<p>Chưa có số liệu.</p>';const d=last(a)[0].slice(0,10),b=a.filter(r=>r[0].slice(0,10)==d),z=last(b),nm=['Miền Bắc','Miền Trung','Miền Nam','Hệ thống'];return`<div class="grid">${nm.map((n,i)=>card('Giá biên '+n,F(N(z[i+1]),1),'đ/kWh','<div class="sub">lúc '+z[0].slice(11,16)+'</div>')).join('')}</div><h2>Giá biên ngày ${D(d)} (đ/kWh)</h2>${cv('f1')}<h2>Số liệu chi tiết (mới nhất ở trên)</h2>${tbl(['Thời điểm',...nm.map(n=>n+' (đ/kWh)')],b.slice().reverse().map(r=>[T(r[0]),...[1,2,3,4].map(i=>F(N(r[i]),1))]))}`},()=>{const a=MK();if(!a.length)return;const d=last(a)[0].slice(0,10),b=a.filter(r=>r[0].slice(0,10)==d);ch('f1','line',b.map(r=>r[0].slice(11,16)),['Miền Bắc','Miền Trung','Miền Nam','Hệ thống'].map((n,i)=>({label:n,data:b.map(r=>N(r[i+1]))})),b.length<4?3:0)}],
