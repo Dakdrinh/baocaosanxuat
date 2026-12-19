@@ -321,7 +321,6 @@ function assessment(){
   // Chế độ 6 chỉ theo đúng công thức người dùng chốt: (A OR B) AND C.
   // A: từ 05/12; B: bật cảnh báo hạn hán/thiếu nước – El Niño;
   // C: đã xác nhận không có cảnh báo mưa lớn. Chưa tải trạng thái mưa lớn => chưa đủ C.
-  const storageDateCondition=storageMonth===12&&storageDay>=5;
   // Phụ lục III: mực nước hồ Đakđrinh theo 24 thời đoạn mùa cạn.
   const dryBands=[
     [1,1,10,404.9,408.9],[1,11,20,404.9,408.9],[1,21,31,404.8,408.8],
@@ -339,6 +338,7 @@ function assessment(){
   // chế độ này không cần dữ liệu DapTran khớp thời điểm.
   const storageDateParts=(latestTv?latestTv.slice(0,10):'').split('-').map(Number);
   const storageMonth=storageDateParts[1]||0,storageDay=storageDateParts[2]||0;
+  const storageDateCondition=storageMonth===12&&storageDay>=5;
   const dryBand=dryBands.find(b=>b[0]===month&&day>=b[1]&&day<=Math.min(b[2],month===2&&b[1]===21?new Date(dateParts[0],2,0).getDate():b[2]));
   const drySeason=month>=1&&month<=8;
   const droughtElNinoActive=DROUGHT_EL_NINO_STATE!==null&&DROUGHT_EL_NINO_STATE.enabled===true;
