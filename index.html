@@ -489,6 +489,10 @@ function assessment(){
   .hv-warnbox{background:#fff6e8;border:1px solid #f0d5a8;border-radius:8px;padding:9px 10px;margin-top:8px;color:#74501b;font-size:calc(12px + 1.2px);line-height:1.5}
   .hv-missing{background:#fff7e9;border:1px solid #eed39c;border-radius:9px;padding:10px;color:#795319;margin-top:8}
   .hv-rain-warning{background:#fff1f1;border:1px solid #e8a5a5;border-radius:9px;padding:12px;color:#922b2b;margin-top:8px;line-height:1.55}.hv-rain-warning p{margin:6px 0}
+  .hv-state-summary{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:10px 0 12px;padding:10px;background:var(--cd);border:1px solid var(--bd);border-radius:10px}.hv-state-item{width:100%;min-width:0}
+  .hv-state-item{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+  .hv-state-name{color:var(--mu)}.hv-state-pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+  .hv-state-on{background:#fde8e8;color:#a61b1b}.hv-state-off{background:#e4f5eb;color:#167344}.hv-state-allow{background:#e4f5eb;color:#167344}.hv-state-deny{background:#fff1dc;color:#9a5700}.hv-state-unknown{background:#fff1dc;color:#9a5700}
   @media(max-width:760px){.hv-grid{grid-template-columns:1fr}.hv-col{gap:12px}}
   </style>`;
   let out=css+`<div class="hv-layout">
@@ -520,6 +524,11 @@ function assessment(){
       <div class="hv-diff"><span>Chênh lệch giữa Q về và Tổng Q về hạ du:</span><b>${diffText}</b></div>
       <section class="hv-card hv-suggest"><h3>GỢI Ý TÌNH HUỐNG VẬN HÀNH HỒ</h3>
         <p class="hv-intro"><b>Theo các tình huống trong Quyết định 2137.</b><br>Gợi ý Q xả tràn</p>
+        <div class="hv-state-summary" aria-label="Trạng thái cảnh báo và cho phép đọc từ Google Sheets">
+          <div class="hv-state-item"><span class="hv-state-name">Cảnh báo mưa lớn</span>${FORECAST_STATE===null?'<span class="hv-state-pill hv-state-unknown">CHƯA ĐỌC ĐƯỢC</span>':FORECAST_STATE.enabled?'<span class="hv-state-pill hv-state-on">ĐÃ BẬT</span>':'<span class="hv-state-pill hv-state-off">CHƯA BẬT</span>'}</div>
+          <div class="hv-state-item"><span class="hv-state-name">Cho phép tích nước</span>${STORAGE_PERMISSION_STATE===null?'<span class="hv-state-pill hv-state-unknown">CHƯA ĐỌC ĐƯỢC</span>':STORAGE_PERMISSION_STATE.enabled?'<span class="hv-state-pill hv-state-allow">ĐÃ CHO PHÉP</span>':'<span class="hv-state-pill hv-state-deny">CHƯA CHO PHÉP</span>'}</div>
+          <div class="hv-state-item"><span class="hv-state-name">Hạn hán / thiếu nước – El Niño</span>${DROUGHT_EL_NINO_STATE===null?'<span class="hv-state-pill hv-state-unknown">CHƯA ĐỌC ĐƯỢC</span>':DROUGHT_EL_NINO_STATE.enabled?'<span class="hv-state-pill hv-state-on">ĐÃ BẬT</span>':'<span class="hv-state-pill hv-state-off">CHƯA BẬT</span>'}</div>
+        </div>
         ${!safetyModeCandidate&&!drySeason&&!lateFloodStorageCandidate&&!normalFloodModeCandidate&&!matched?`<div class="hv-missing">Chưa thể đánh giá: ThuyVan và DapTran chưa có cùng mốc thời gian mới nhất. Hệ thống không ghép dữ liệu khác thời điểm.</div>`:
           !safetyModeCandidate&&!drySeason&&!lateFloodStorageCandidate&&!normalFloodModeCandidate&&(!matched||![v.h,v.qMachine,v.qOutlet,v.qIn,v.qSpill].every(x=>x!==null)||!downstreamDataReady)?`<div class="hv-missing">Chưa đủ dữ liệu đầu vào hợp lệ hoặc chưa có mực nước hạ du đạt điều kiện để đánh giá. Vui lòng kiểm tra dữ liệu ThuyVan/DapTran và thời điểm đồng bộ.</div>`:
           `${safetyModeCandidate
