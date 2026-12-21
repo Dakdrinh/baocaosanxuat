@@ -51,6 +51,7 @@ input,select{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-rad
 <script>
 const API='https://script.google.com/macros/s/AKfycbxVAr0-FEITaZVaAe5tohuAw-5hfxx-7ATUGiWXoUgOJ4egkwft8htMGwwR9dLVbfrbUg/exec';
 const $=s=>document.querySelector(s),N=x=>x===''||x==null?0:Number(String(x).replace(',','.'))||0,F=(n,d=0)=>Number(n).toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d}),sum=a=>a.reduce((x,y)=>x+y,0);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); // dùng cho phần hiển thị trạng thái các ô tick (trang Thuỷ văn)
 const D=s=>String(s).slice(8,10)+'/'+String(s).slice(5,7)+'/'+String(s).slice(0,4),DM=s=>String(s).slice(8,10)+'/'+String(s).slice(5,7),T=s=>D(s)+' '+String(s).slice(11,16),TH=s=>String(s).slice(11,16)+' '+D(s),P=s=>new Date(String(s).replace(' ','T'));
 let DATA=null,ROLE='',done={},timer=null;
 const R=n=>DATA.tabs[n]?DATA.tabs[n].rows:[],last=a=>a[a.length-1],cs=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
