@@ -366,7 +366,7 @@ function assessment(){
   const alarmLevels=[{name:'Báo động I',level:3.5},{name:'Báo động II',level:5.0},{name:'Báo động III',level:6.5}];
   const alarmChartHtml=`<div class="hv-alarm-chart"><div class="hv-alarm-chart-title">CÁC MỨC BÁO ĐỘNG TẠI TRẠM THỦY VĂN TRÀ KHÚC</div><div class="hv-alarm-columns">${alarmLevels.map((a,i)=>{const ratio=a.level/6.5, height=(ratio*100).toFixed(1), barPx=(ratio*142).toFixed(1), mobileBarPx=(ratio*125).toFixed(1);return `<div class="hv-alarm-col" style="--alarm-bar-height:${barPx}px;--alarm-bar-height-mobile:${mobileBarPx}px"><div class="hv-alarm-bar-wrap"><div class="hv-alarm-name">BĐ${['I','II','III'][i]}</div><div class="hv-alarm-bar" style="height:${height}%"><div class="hv-alarm-value">${f(a.level,1)} m</div></div></div></div>`}).join('')}</div></div>`;
   const nearestAlarm=stationOK?alarmLevels.reduce((best,a)=>Math.abs(v.station-a.level)<Math.abs(v.station-best.level)?a:best,alarmLevels[0]):null;
-  const alarmHtml=alarmChartHtml+(stationOK?(()=>{const diff=v.station-nearestAlarm.level,eps=1e-9;const alarmShort=nearestAlarm.name.replace(/^Báo động\s*/,'BĐ');const phrase=Math.abs(diff)<eps?`bằng với ${alarmShort}`:diff>0?`cao hơn ${alarmShort} là ${f(diff,1)}&nbsp;m`:`thấp hơn ${alarmShort} là ${f(Math.abs(diff),1)}&nbsp;m`;return `<div class="hv-alerts"><div class="hv-alert-title">SO SÁNH VỚI MỨC BĐ GẦN NHẤT</div><div class="hv-alert-row hv-alert-nearest"><b>Mực nước tại trạm thủy văn Trà Khúc hiện tại đang ${phrase}.</b></div></div>`})():`<div class="hv-alerts hv-alert-empty">Chưa có số liệu mực nước Trà Khúc hợp lệ để so sánh với các mức BĐ.</div>`);
+  const alarmHtml=alarmChartHtml+(stationOK?(()=>{const diff=v.station-nearestAlarm.level,eps=1e-9;const alarmShort=nearestAlarm.name.replace(/^Báo động\s*/,'BĐ');const bdName=`<span class="hv-bd">${alarmShort}</span>`;const phrase=Math.abs(diff)<eps?`bằng với ${bdName}`:diff>0?`cao hơn ${bdName} là <span class="hv-bd">${f(diff,1)}&nbsp;m</span>`:`thấp hơn ${bdName} là <span class="hv-bd">${f(Math.abs(diff),1)}&nbsp;m</span>`;return `<div class="hv-alerts"><div class="hv-alert-title">SO SÁNH VỚI MỨC BĐ GẦN NHẤT</div><div class="hv-alert-row hv-alert-nearest"><b>Mực nước tại trạm thủy văn Trà Khúc hiện tại đang ${phrase}.</b></div></div>`})():`<div class="hv-alerts hv-alert-empty">Chưa có số liệu mực nước Trà Khúc hợp lệ để so sánh với các mức BĐ.</div>`);
   const qSpillThreshold=v.qIn!==null&&v.qMachine!==null&&v.qOutlet!==null?v.qIn-v.qMachine-v.qOutlet:null;
   // Chế độ 5: bảo đảm an toàn công trình. Kích hoạt khi H hồ đạt/vượt 410 m,
   // không phụ thuộc giới hạn mực nước theo từng thời đoạn hay mùa vận hành.
@@ -519,7 +519,7 @@ function assessment(){
   .hv-list{list-style:none;padding:0;margin:5px 0 0}
   .hv-list li{display:flex;justify-content:space-between;gap:10px;padding:3px 4px;color:#233b5b;border-bottom:1px dashed #e2eaf3}
   .hv-list li:last-child{border-bottom:0}.hv-list b{color:#142b4e;white-space:nowrap}
-  .hv-alerts{margin-top:10px;padding:9px 10px;background:#f3f8ff;border:1px solid #c8d9ee;border-radius:9px;color:#203d62}
+  .hv-alerts{margin-top:10px;padding:9px 6px;background:#f3f8ff;border:1px solid #c8d9ee;border-radius:9px;color:#203d62}
   .hv-alert-title{font-size:calc(12px + 1.2px);font-weight:800;color:#18365e;margin-bottom:5px;text-align:center}
   .hv-alert-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:5px 2px;border-bottom:1px dashed #d8e3f0;font-size:calc(12px + 1.2px)}
   .hv-alert-row:last-child{border-bottom:0}.hv-alert-row span{white-space:nowrap;color:#405872}.hv-alert-row b{text-align:right;color:#17468b;font-weight:700}
@@ -532,9 +532,9 @@ function assessment(){
   .hv-alarm-name{position:absolute;left:0;right:0;bottom:calc(var(--alarm-bar-height) + 7px);width:100%;text-align:center;font-size:calc(12px + 1.2px);font-weight:800;margin:0;color:#18365e}
   .hv-alarm-bar{position:relative;width:100%;max-width:76px;min-height:35px;border:2px solid #203b60;border-radius:2px 2px 0 0;background:#4f82bd;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center}
   .hv-alarm-value{width:100%;min-height:30px;display:flex;align-items:center;justify-content:center;text-align:center;background:transparent;border:0;color:#102d50;font-size:calc(12px + 1.2px);font-weight:700;white-space:nowrap}
-  .hv-alert-nearest{display:block;text-align:center;white-space:nowrap;overflow:hidden}
-  .hv-alert-nearest b{display:inline-block;width:116.3%;margin-left:-8.15%;white-space:nowrap;text-align:center;font-size:13px;letter-spacing:-.3px;transform:scaleX(.86);transform-origin:center}
-  @media(max-width:480px){.hv-alert-nearest b{font-size:9px;letter-spacing:-.3px}}
+  .hv-alert-nearest{display:block;text-align:left;white-space:nowrap;overflow:hidden;padding:5px 0}
+  .hv-alert-nearest b{display:inline-block;white-space:nowrap;font-size:13px;line-height:1.45;letter-spacing:-.2px;transform-origin:left center;text-align:left;font-weight:700;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+  .hv-alert-nearest .hv-bd{color:#d9480f;font-weight:800}
   @media(max-width:480px){.hv-alarm-columns{gap:12px}.hv-alarm-bar-wrap{height:125px}.hv-alarm-name{bottom:calc(var(--alarm-bar-height-mobile) + 7px)}.hv-alarm-value{font-size:calc(11px + 1.2px)}}
   .hv-total{margin-top:8px;background:#eaf3ff;border:1px solid #c4dcfa;border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;gap:8px;color:#17468b;font-weight:800}
   .hv-total b{font-size:calc(16px + 1.2px);white-space:nowrap}
@@ -691,6 +691,28 @@ $('#ok').onclick=()=>go($('#pw').value);$('#pw').onkeydown=e=>{if(e.key=='Enter'
 $('#rf').onclick=()=>{let p='';try{p=sessionStorage.getItem('pw')||''}catch(e){}if(p)go(p);else $('#lo').style.display='flex'};
 $('#lgo').onclick=()=>{try{sessionStorage.removeItem('pw')}catch(e){}clearInterval(timer);timer=null;DATA=null;ROLE='';PWD='';SR={};window.NK&&NK.reset();done={};Object.values(Chart.instances).forEach(c=>c.destroy());$('#app').innerHTML='';$('#nav').innerHTML='';$('#upd').textContent='';$('#pw').value='';setPw(false);$('#msg').textContent='';$('#lo').style.display='flex'};
 try{const p=sessionStorage.getItem('pw');if(p)go(p)}catch(e){}
+
+/* Dòng "So sánh với mức BĐ gần nhất": chữ lớn nhất có thể nhưng luôn nằm trên một dòng (điện thoại và máy tính) */
+function fitAlertLines(){
+  document.querySelectorAll('.hv-alert-nearest b').forEach(b=>{
+    const box=b.parentElement,W=box.clientWidth;
+    if(!W)return;
+    const MAXS=20,PHONE_S=11,MINSX=.8;
+    b.style.transform='none';b.style.fontSize='10px';
+    const w10=b.offsetWidth;
+    if(!w10)return;
+    const sFit=10*W/w10;                       // cỡ chữ vừa khít bề rộng, không nén
+    const s=sFit>=PHONE_S?Math.min(sFit,MAXS):Math.min(PHONE_S,sFit/MINSX); // màn hình hẹp: cho nén ngang tối đa 20%
+    b.style.fontSize=s+'px';
+    const w=b.offsetWidth,sx=Math.min(1,(W-2)/w),tx=Math.max(0,(W-w*sx)/2);
+    b.style.transform='translateX('+tx+'px) scaleX('+sx+')';
+  });
+}
+let _fitRaf=0;
+const fitSoon=()=>{cancelAnimationFrame(_fitRaf);_fitRaf=requestAnimationFrame(fitAlertLines);};
+new MutationObserver(fitSoon).observe(document.body,{childList:true,subtree:true,attributes:true,attributeFilter:['class','hidden']});
+addEventListener('resize',fitSoon);addEventListener('orientationchange',fitSoon);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitSoon);
 </script>
 <style>
 .nk-bar{display:flex;flex-direction:column;gap:8px;margin:8px 0}.nk-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.nk-row label{display:flex;gap:6px;align-items:center;font-size:calc(14px + 1.2px);color:var(--mu)}
