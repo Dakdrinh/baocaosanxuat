@@ -593,7 +593,7 @@ function assessment(){
       </section>
       <div class="hv-diff"><span>Chênh lệch giữa Q về và Tổng Q về hạ du:</span><b>${diffText}</b></div>
       <section class="hv-card hv-suggest"><h3>GỢI Ý TÌNH HUỐNG VẬN HÀNH HỒ</h3>
-        <p class="hv-intro"><b>Theo các tình huống trong Quyết định 2137.</b><br>Gợi ý Q xả tràn</p>
+        <p class="hv-intro"><b>Theo các tình huống trong Quyết định 2137/QĐ-TTg.</b></p>
         <div class="hv-state-summary" aria-label="Trạng thái cảnh báo và cho phép đọc từ Google Sheets">
           <div class="hv-state-item"><span class="hv-state-name">Cảnh báo mưa lớn</span>${FORECAST_STATE===null?'<span class="hv-state-pill hv-state-unknown">CHƯA ĐỌC ĐƯỢC</span>':FORECAST_STATE.enabled?'<span class="hv-state-pill hv-state-on">ĐÃ BẬT</span>':'<span class="hv-state-pill hv-state-off">CHƯA BẬT</span>'}</div>
           <div class="hv-state-item"><span class="hv-state-name">Không có mưa lũ 10 ngày tới</span>${NO_RAIN_10D_STATE===null?'<span class="hv-state-pill hv-state-unknown">CHƯA ĐỌC ĐƯỢC</span>':NO_RAIN_10D_STATE.enabled?'<span class="hv-state-pill hv-state-allow">ĐÃ XÁC NHẬN</span>':'<span class="hv-state-pill hv-state-deny">CHƯA XÁC NHẬN</span>'}</div>
