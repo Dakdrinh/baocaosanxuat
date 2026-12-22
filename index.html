@@ -341,6 +341,29 @@ async function loadNoRain10d(){
   catch(e){const box=$('#noRain10dStatus');if(box)box.textContent='Không tải được trạng thái mưa lũ 10 ngày tới: '+errMsg(e);}
 }
 
+function reservoirLevelChart(){
+  const a=R('ThuyVan');
+  const now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate(),1,0,0),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,1,0,0);
+  const key=d=>ymd(d)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':00';
+  const from=key(start),to=key(end);
+  const rows=a.map(r=>({t:stampKey(r[0]),h:r[1]===''||r[1]==null?null:N(r[1])})).filter(x=>x.t>=from&&x.t<=to&&x.h!==null&&Number.isFinite(x.h)).sort((x,y)=>x.t.localeCompare(y.t));
+  const id='hv-reservoir-level-chart';
+  const label=d=>d.slice(11,16)+' '+d.slice(8,10)+'/'+d.slice(5,7);
+  const heading='BIỂU ĐỒ MỰC NƯỚC HỒ';
+  const dateText=String(start.getDate()).padStart(2,'0')+'/'+String(start.getMonth()+1).padStart(2,'0')+'/'+start.getFullYear();
+  return `<section id="hv-reservoir-level-section" class="hv-card" style="margin-top:12px;padding:12px 14px;grid-column:1/-1"><h3 style="margin:0 0 4px;text-align:center">${heading}</h3><div class="hv-time" style="text-align:center;margin-bottom:8px">Từ 01:00 ngày ${dateText} đến 01:00 ngày ${String(end.getDate()).padStart(2,'0')}/${String(end.getMonth()+1).padStart(2,'0')}/${end.getFullYear()}</div>${rows.length?`<div style="height:230px;position:relative;padding-top:16px;box-sizing:border-box"><div style="position:absolute;top:0;left:56px;font-size:12px;line-height:16px;color:#64748b;font-weight:500;pointer-events:none">Mực nước (m)</div><canvas id="${id}"></canvas></div>`:`<div class="hv-alert-empty" style="padding:12px;border-radius:8px">Chưa có số liệu mực nước hồ trong khoảng thời gian 01:00 hôm nay đến 01:00 ngày mai.</div>`}</section>`;
+}
+function drawReservoirLevelChart(){
+  const canvas=$('#hv-reservoir-level-chart');if(!canvas)return;
+  const a=R('ThuyVan'),now=new Date(),start=new Date(now.getFullYear(),now.getMonth(),now.getDate(),1,0,0),end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,1,0,0);
+  const key=d=>ymd(d)+' '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+':00';
+  const from=key(start),to=key(end);
+  const rows=a.map(r=>({t:stampKey(r[0]),h:r[1]===''||r[1]==null?null:N(r[1])})).filter(x=>x.t>=from&&x.t<=to&&x.h!==null&&Number.isFinite(x.h)).sort((x,y)=>x.t.localeCompare(y.t));
+  if(!rows.length)return;
+  Chart.getChart(canvas)?.destroy();
+  new Chart(canvas,{type:'line',data:{labels:rows.map(x=>x.t.slice(11,16)),datasets:[{label:'Mực nước hồ',data:rows.map(x=>x.h),borderColor:'#1a6fb5',backgroundColor:'rgba(26,111,181,.12)',borderWidth:2.5,pointRadius:rows.length>30?1.5:3,pointHoverRadius:5,tension:.2,fill:true,spanGaps:false}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{display:false},tooltip:{callbacks:{title:c=>{const r=rows[c[0].dataIndex];return r.t.slice(11,16)+' ngày '+r.t.slice(8,10)+'/'+r.t.slice(5,7)+'/'+r.t.slice(0,4)},label:c=>'Mực nước: '+Number(c.parsed.y).toLocaleString('vi-VN',{minimumFractionDigits:2,maximumFractionDigits:2})+' m'} }},scales:{x:{title:{display:true,text:'Thời gian'},ticks:{maxTicksLimit:9,autoSkip:true},grid:{display:false}},y:{title:{display:false},grid:{color:cs('--bd')}}}}});
+}
+
 function assessment(){
   const tv=R('ThuyVan'),dt=R('DapTran');
   const fmtTime=k=>k?`${k.slice(11,16)} ${k.slice(8,10)}/${k.slice(5,7)}/${k.slice(0,4)}`:'–';
@@ -364,7 +387,7 @@ function assessment(){
   const f=(x,d=2)=>x===null||x===undefined?'–':F(x,d);
   // Các ngưỡng báo động tại trạm thủy văn Trà Khúc theo cấu hình người dùng cung cấp.
   const alarmLevels=[{name:'Báo động I',level:3.5},{name:'Báo động II',level:5.0},{name:'Báo động III',level:6.5}];
-  const alarmChartHtml=`<div class="hv-alarm-chart"><div class="hv-alarm-chart-title">CÁC MỨC BÁO ĐỘNG TẠI TRẠM THỦY VĂN TRÀ KHÚC</div><div class="hv-alarm-columns">${alarmLevels.map((a,i)=>{const ratio=a.level/6.5, height=(ratio*100).toFixed(1), barPx=(ratio*142).toFixed(1), mobileBarPx=(ratio*125).toFixed(1);return `<div class="hv-alarm-col" style="--alarm-bar-height:${barPx}px;--alarm-bar-height-mobile:${mobileBarPx}px"><div class="hv-alarm-bar-wrap"><div class="hv-alarm-name">BĐ${['I','II','III'][i]}</div><div class="hv-alarm-bar" style="height:${height}%"><div class="hv-alarm-value">${f(a.level,1)} m</div></div></div></div>`}).join('')}</div></div>`;
+  const alarmChartHtml=`<div class="hv-alarm-chart"><div class="hv-alarm-chart-title">CÁC MỨC BÁO ĐỘNG TẠI TRẠM THỦY VĂN TRÀ KHÚC</div><div class="hv-alarm-columns">${alarmLevels.map((a,i)=>{const ratio=a.level/6.5, height=(ratio*100).toFixed(1), barPx=(ratio*162).toFixed(1), mobileBarPx=(ratio*145).toFixed(1);return `<div class="hv-alarm-col" style="--alarm-bar-height:${barPx}px;--alarm-bar-height-mobile:${mobileBarPx}px"><div class="hv-alarm-bar-wrap"><div class="hv-alarm-name">BĐ${['I','II','III'][i]}</div><div class="hv-alarm-bar" style="height:${height}%"><div class="hv-alarm-value">${f(a.level,1)} m</div></div></div></div>`}).join('')}</div></div>`;
   const nearestAlarm=stationOK?alarmLevels.reduce((best,a)=>Math.abs(v.station-a.level)<Math.abs(v.station-best.level)?a:best,alarmLevels[0]):null;
   const alarmHtml=alarmChartHtml+(stationOK?(()=>{const diff=v.station-nearestAlarm.level,eps=1e-9;const alarmShort=nearestAlarm.name.replace(/^Báo động\s*/,'BĐ');const bdName=`<span class="hv-bd">${alarmShort}</span>`;const phrase=Math.abs(diff)<eps?`bằng với ${bdName}`:diff>0?`cao hơn ${bdName} là <span class="hv-bd">${f(diff,1)}&nbsp;m</span>`:`thấp hơn ${bdName} là <span class="hv-bd">${f(Math.abs(diff),1)}&nbsp;m</span>`;return `<div class="hv-alerts"><div class="hv-alert-title">SO SÁNH VỚI MỨC BĐ GẦN NHẤT</div><div class="hv-alert-row hv-alert-nearest"><b>Mực nước tại trạm thủy văn Trà Khúc hiện tại đang ${phrase}.</b></div></div>`})():`<div class="hv-alerts hv-alert-empty">Chưa có số liệu mực nước Trà Khúc hợp lệ để so sánh với các mức BĐ.</div>`);
   const qSpillThreshold=v.qIn!==null&&v.qMachine!==null&&v.qOutlet!==null?v.qIn-v.qMachine-v.qOutlet:null;
@@ -528,17 +551,17 @@ function assessment(){
   .hv-alarm-chart-title{text-align:center;font-size:calc(12px + 1.2px);font-weight:800;line-height:1.4;margin-bottom:30px;color:#18365e}
   .hv-alarm-columns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;max-width:390px;margin:0 auto;align-items:end}
   .hv-alarm-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:0}
-  .hv-alarm-bar-wrap{position:relative;height:142px;width:100%;display:flex;align-items:flex-end;justify-content:center}
+  .hv-alarm-bar-wrap{position:relative;height:162px;width:100%;display:flex;align-items:flex-end;justify-content:center}
   .hv-alarm-name{position:absolute;left:0;right:0;bottom:calc(var(--alarm-bar-height) + 7px);width:100%;text-align:center;font-size:calc(12px + 1.2px);font-weight:800;margin:0;color:#18365e}
   .hv-alarm-bar{position:relative;width:100%;max-width:76px;min-height:35px;border:2px solid #203b60;border-radius:2px 2px 0 0;background:#4f82bd;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center}
   .hv-alarm-value{width:100%;min-height:30px;display:flex;align-items:center;justify-content:center;text-align:center;background:transparent;border:0;color:#102d50;font-size:calc(12px + 1.2px);font-weight:700;white-space:nowrap}
   .hv-alert-nearest{display:block;text-align:left;white-space:nowrap;overflow:hidden;padding:5px 0}
   .hv-alert-nearest b{display:inline-block;white-space:nowrap;font-size:13px;line-height:1.45;letter-spacing:-.2px;transform-origin:left center;text-align:left;font-weight:700;-webkit-text-size-adjust:100%;text-size-adjust:100%}
   .hv-alert-nearest .hv-bd{color:#d9480f;font-weight:800}
-  @media(max-width:480px){.hv-alarm-columns{gap:12px}.hv-alarm-bar-wrap{height:125px}.hv-alarm-name{bottom:calc(var(--alarm-bar-height-mobile) + 7px)}.hv-alarm-value{font-size:calc(11px + 1.2px)}}
+  @media(max-width:480px){.hv-alarm-columns{gap:12px}.hv-alarm-bar-wrap{height:145px}.hv-alarm-name{bottom:calc(var(--alarm-bar-height-mobile) + 7px)}.hv-alarm-value{font-size:calc(11px + 1.2px)}}
   .hv-total{margin-top:8px;background:#eaf3ff;border:1px solid #c4dcfa;border-radius:8px;padding:7px 9px;display:flex;justify-content:space-between;gap:8px;color:#17468b;font-weight:800}
   .hv-total b{font-size:calc(16px + 1.2px);white-space:nowrap}
-  .hv-diff{background:#fff3f3;border:1px solid #f3c5c9;border-radius:9px;padding:9px 12px;color:#9e2431;font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  .hv-diff{margin-top:12px;background:#fff3f3;border:1px solid #f3c5c9;border-radius:9px;padding:9px 12px;color:#9e2431;font-weight:700;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
   .hv-diff b{white-space:nowrap}
   .hv-reservoir{}.hv-downstream{}.hv-gates{background:#f7faff}
   .hv-gates ul{list-style:none;padding:0;margin:5px 0}
@@ -548,11 +571,12 @@ function assessment(){
   .hv-suggest{background:#f8fbff;border-color:#a9c5e8}
   .hv-suggest .hv-intro{font-size:calc(12px + 1.2px);color:#536984;text-align:left;margin:0 0 8px}
   .hv-mode{background:#eaf3ff;border:1px solid #bdd6f6;color:#173d72;border-radius:8px;padding:9px 10px;font-weight:800;margin:7px 0}
-  .hv-storage-card{background:#e8f1ff;border-radius:12px;padding:16px 18px;margin-top:8px;color:#172b4d}
-  .hv-storage-title{font-size:calc(17px + 1.2px);font-weight:700;margin-bottom:8px}
-  .hv-storage-label{font-size:calc(17px + 1.2px);font-weight:700;color:#19733d;margin-top:8px}
-  .hv-storage-value{font-size:calc(29px + 1.2px);font-weight:800;line-height:1.3;color:#19733d;margin:18px 0 24px}
-  .hv-storage-note{font-size:calc(17px + 1.2px);color:#172b4d}
+  .hv-storage-card{background:#e8f1ff;border-radius:12px;padding:12px 14px;margin-top:8px;color:#172b4d}
+  .hv-storage-title{font-size:16px;font-weight:700;margin-bottom:4px;line-height:1.3}
+  .hv-storage-label{font-size:15px;font-weight:700;color:#19733d;margin-top:5px;line-height:1.3}
+  /* Giá trị Q tràn là kết quả gợi ý vận hành, giữ nổi bật nhưng không chiếm quá nhiều diện tích */
+  .hv-storage-value{font-size:22px;font-weight:800;line-height:1.2;color:#19733d;margin:6px 0 8px}
+  .hv-storage-note{font-size:15px;line-height:1.4;color:#172b4d}
   .hv-calc{background:#effaf1;border:1px solid #bde4c5;border-radius:9px;padding:10px;color:#205b32;margin-top:8px}
   .hv-calc strong{display:block;font-size:calc(20px + 1.2px);line-height:1.35;margin-top:3px}
   .hv-formula{font-size:calc(12px + 1.2px);color:#405872;line-height:1.55;margin-top:7px}
@@ -578,6 +602,7 @@ function assessment(){
           <li><span>Q tràn hiện tại:</span><b>${f(v.qSpill)} m³/s.</b></li>
         </ul>
         <div class="hv-total"><span>Tổng Q về hạ du:</span><b>${f(calcDown)} m³/s.</b></div>
+      <div class="hv-diff"><span>Chênh lệch giữa Q về và Tổng Q về hạ du:</span><b>${diffText}</b></div>
       </section>
       <section class="hv-card hv-downstream"><h3>THÔNG SỐ HẠ DU<br>TẠI TRẠM THỦY VĂN ${stationName.toUpperCase()}</h3>
         <div class="hv-time"><b>Thời điểm:</b> ${fmtTime(matched?latestTv:latestDt)}</div>
@@ -591,7 +616,6 @@ function assessment(){
         <ul>${gateList}</ul>
         <div class="hv-qspill">Q tràn hiện tại: ${f(v.qSpill)} m³/s.</div>
       </section>
-      <div class="hv-diff"><span>Chênh lệch giữa Q về và Tổng Q về hạ du:</span><b>${diffText}</b></div>
       <section class="hv-card hv-suggest"><h3>GỢI Ý TÌNH HUỐNG VẬN HÀNH HỒ</h3>
         <p class="hv-intro"><b>Theo các tình huống trong Quyết định 2137/QĐ-TTg.</b></p>
         <div class="hv-state-summary" aria-label="Trạng thái cảnh báo và cho phép đọc từ Google Sheets">
@@ -657,6 +681,7 @@ function assessment(){
                       : `<div class="hv-calc">Chưa đủ cơ sở để xác định chế độ vận hành mùa lũ.</div>
                        <div class="hv-warnbox">Cần dữ liệu ThuyVan và DapTran khớp thời điểm, mực nước hồ, các lưu lượng Q, ít nhất một mực nước hạ du hợp lệ và trạng thái đã xác nhận của cảnh báo mưa lớn तथा cảnh báo hạn hán/thiếu nước – El Niño để loại trừ đầy đủ các chế độ 1–6 (gồm cả trạng thái cho phép tích nước). Không tự động kết luận chế độ bình thường khi thiếu dữ liệu.</div>`}`}` }
       </section>
+
       </div>
     </div>
   </div>`;
@@ -675,14 +700,25 @@ function initSL(){const a=R('SanLuongDien'),d0=String((last(a)||[])[0]||'').slic
 const views={
 'tong-quan':['Tổng quan',['staff','leader'],()=>{const dv=R('ThuyVanNgay'),L1=ROLE=='leader',z=L1?last(R('SanLuongDien')):null,d0=String(z?z[0]:(last(dv)||[])[0]||''),y=dv.find(r=>String(r[0]).slice(0,10)==d0.slice(0,10))||last(dv)||[];let s=srch('Tra cứu theo ngày','sd','sb')+'<div id="sres"></div>'+`<h2>Báo cáo vận hành ngày ${d0?D(d0):''}</h2>`;if(L1&&z){const pc=N(z[5])/plan()*100;s+=`<div class="grid g3">${card('Sản lượng ngày (thương mại)',F(N(z[3])),'MWh')}${card('Lũy kế tháng',F(N(z[4])),'MWh')}${card('Lũy kế năm',F(N(z[5])),'MWh','<div class="sub">đạt '+F(pc,1)+'% kế hoạch năm</div>')}</div>`}return s+`<div class="grid g4">${card('Mực nước hồ cuối ngày',F(N(y[1]),2),'m')}${card('Q về TB ngày',F(N(y[2]),1),'m³/s')}${card('Q chạy máy TB ngày',F(N(y[3]),1),'m³/s')}${card('Q xả tràn TB ngày',F(N(y[5]),1),'m³/s')}</div>`+(L1?`<h2>Biểu đồ sản lượng thương mại (MWh)</h2>${cv('a1')}`:'')+`<h2>Q về hồ và Q chạy máy hôm nay (m³/s)</h2>${cv('a2')}`},()=>{initDay();const hd=hday();if(ROLE=='leader')ch('a1','bar',R('SanLuongDien').slice(-30).map(r=>DM(r[0])),[{label:'Thương mại',data:R('SanLuongDien').slice(-30).map(r=>N(r[3]))}]);ch('a2','line',hd.map(x=>x.t.slice(11,16)),[{label:'Q về',data:hd.map(x=>x.qv)},{label:'Q chạy máy',data:hd.map(x=>x.qm)}],hd.length<4?3:0)}],
 'san-luong':['Sản lượng',['leader'],()=>{const a=R('SanLuongDien'),z=last(a)||[],pl=plan(),y=N(z[5]),pc=y/pl*100;return`<h2>Tra cứu sản lượng theo ngày</h2>${srch('Chọn ngày cần tra cứu','sld','slb')}<div id="slres"></div><h2>Sản lượng ngày ${D(z[0]||'0000-00-00')}</h2><div class="grid">${card('Đầu cực',F(N(z[1])),'MWh')}${card('Trạm 110kV',F(N(z[2])),'MWh')}${card('Thương mại',F(N(z[3])),'MWh')}</div><div class="grid">${card('Lũy kế tháng',F(N(z[4])),'MWh')}${card('Lũy kế năm',F(y),'MWh')}${card('Từ khi vận hành',F(N(z[6])),'MWh')}</div><h2>Mức độ hoàn thành chỉ tiêu năm</h2><div class="card"><div class="bar"><i style="width:${Math.min(100,pc)}%"></i></div><div class="sub">${F(y)} / ${F(pl)} MWh, đạt ${F(pc,1)}%${pc>=100?', vượt kế hoạch '+F(y-pl)+' MWh':', còn thiếu '+F(pl-y)+' MWh'}</div></div><h2>Sản lượng ngày (MWh)</h2>${cv('b1')}<h2>Số liệu chi tiết</h2>${tbl(['Ngày','Đầu cực','Trạm 110kV','Thương mại','Lũy kế tháng','Lũy kế năm','Từ khi vận hành'],a.slice(-10).reverse().map(r=>[D(r[0]),F(N(r[1])),F(N(r[2])),F(N(r[3])),F(N(r[4])),F(N(r[5])),F(N(r[6]))]))}`},()=>{initSL();const a=R('SanLuongDien').slice(-30);ch('b1','bar',a.map(r=>DM(r[0])),[{label:'Đầu cực',data:a.map(r=>N(r[1]))},{label:'110kV',data:a.map(r=>N(r[2]))},{label:'Thương mại',data:a.map(r=>N(r[3]))}])}],
-'thuy-van':['Thuỷ văn',['staff','leader'],()=>{const hd=hday();if(!hd.length)return'<p>Chưa có số liệu thuỷ văn hồ chứa.</p>'+spillway()+forecastPanel()+assessment();const L=last(hd);return`<h2>Tình hình hồ lúc ${TH(L.t)}</h2><div class="card">${dam(L.h,[L.qv,L.qm,L.qt,L.qo],L.pc)}</div>`+spillway()+forecastPanel()+assessment()+`<h2>Số liệu từ ${TH(hd[0].t)} đến ${TH(L.t)}</h2>${tbl(['Thời gian','Mực nước hồ (m)','Q về hồ (m³/s)','Q chạy máy (m³/s)','Q xả tràn (m³/s)','Q ống xả (m³/s)','Dung tích còn trống (triệu m³)','Dung tích toàn bộ (triệu m³)','Dung tích hữu ích (triệu m³)','Tỉ lệ so với MNDBT 410m (%)'],hd.slice().reverse().map(x=>[T(x.t),F(x.h,2),F(x.qv,1),F(x.qm,1),F(x.qt,1),F(x.qo,2),F(x.vt/1e6,2),F(x.vn/1e6,2),F(x.vh/1e6,2),F(x.pc,2)]))}`},async()=>{await Promise.allSettled([loadForecast(),loadStoragePermission(),loadDroughtElNino(),loadNoRain10d()]);requestAnimationFrame(()=>refreshHydrologyAssessment());}],
+'thuy-van':['Thuỷ văn',['staff','leader'],()=>{const hd=hday();if(!hd.length)return'<p>Chưa có số liệu thuỷ văn hồ chứa.</p>'+spillway()+forecastPanel()+assessment()+reservoirLevelChart();const L=last(hd);return`<h2>Tình hình hồ lúc ${TH(L.t)}</h2><div class="card">${dam(L.h,[L.qv,L.qm,L.qt,L.qo],L.pc)}</div>`+spillway()+forecastPanel()+assessment()+reservoirLevelChart()+`<h2>Số liệu từ ${TH(hd[0].t)} đến ${TH(L.t)}</h2>${tbl(['Thời gian','Mực nước hồ (m)','Q về hồ (m³/s)','Q chạy máy (m³/s)','Q xả tràn (m³/s)','Q ống xả (m³/s)','Dung tích còn trống (triệu m³)','Dung tích toàn bộ (triệu m³)','Dung tích hữu ích (triệu m³)','Tỉ lệ so với MNDBT 410m (%)'],hd.slice().reverse().map(x=>[T(x.t),F(x.h,2),F(x.qv,1),F(x.qm,1),F(x.qt,1),F(x.qo,2),F(x.vt/1e6,2),F(x.vn/1e6,2),F(x.vh/1e6,2),F(x.pc,2)]))}`},async()=>{await Promise.allSettled([loadForecast(),loadStoragePermission(),loadDroughtElNino(),loadNoRain10d()]);requestAnimationFrame(()=>{drawReservoirLevelChart();refreshHydrologyAssessment();});}],
 'tb-ngay':['Thủy văn TB ngày',['staff','leader'],()=>{const a=R('ThuyVanNgay'),z=last(a);if(!z)return'<p>Chưa có số liệu.</p>';return`<h2>Ngày tính trung bình: ${D(z[0])}</h2><div class="grid">${card('Q về TB ngày',F(N(z[2]),1),'m³/s')}${card('Q chạy máy TB ngày',F(N(z[3]),1),'m³/s')}${card('Q xả tràn TB ngày',F(N(z[5]),1),'m³/s')}${card('Mực nước cuối ngày',F(N(z[1]),2),'m')}</div><h2>10 ngày gần nhất</h2>${tbl(['Ngày','Q về TB (m³/s)','Q chạy máy TB (m³/s)','Q xả tràn TB (m³/s)','Mực nước cuối ngày (m)'],a.slice(-10).reverse().map(r=>[D(r[0]),F(N(r[2]),1),F(N(r[3]),1),F(N(r[5]),1),F(N(r[1]),2)]))}`},()=>{}],
 'qc':['Sản lượng hợp đồng',['leader'],()=>{const a=R('SanLuongDienHopDong');return srch('Tra cứu theo ngày','qd','qb')+`<div class="grid" id="qk"></div><h2>Sản lượng hợp đồng theo chu kỳ 30 phút (MWh)</h2>${tbl(['Ngày','Tổng ngày',...Array.from({length:48},(_,i)=>'Chu kỳ '+(i+1))],a.map(r=>[D(r[0]),F(N(r[1])),...r.slice(2,50).map(x=>x===''?'–':F(N(x)))]))}<h2>Qc theo ngày trong tháng (MWh)</h2>${cv('e2')}`},()=>{const a=R('SanLuongDienHopDong'),td=ymd(new Date());$('#qd').value=SR.qc?SR.qc.body.date:(a.some(r=>r[0].slice(0,10)==td)?td:a.length?a[0][0].slice(0,10):td);$('#qb').onclick=()=>run('qc',{act:'qc',date:$('#qd').value},'qk',rQc);if(SR.qc)rQc(SR.qc.j,SR.qc.body);else{const d=$('#qd').value,r=a.find(x=>x[0].slice(0,10)==d);rQc({day:r?r[1]:null,month:a.length?sum(a.map(x=>N(x[1]))):null},{date:d})}if(a.length)ch('e2','bar',a.map(r=>r[0].slice(8,10)),[{label:'Qc ngày',data:a.map(r=>N(r[1]))}])}],
 'thi-truong':['Thị trường điện',['leader'],()=>{const a=MK();if(!a.length)return'<p>Chưa có số liệu.</p>';const d=last(a)[0].slice(0,10),b=a.filter(r=>r[0].slice(0,10)==d),z=last(b),nm=['Miền Bắc','Miền Trung','Miền Nam','Hệ thống'];return`<div class="grid">${nm.map((n,i)=>card('Giá biên '+n,F(N(z[i+1]),1),'đ/kWh','<div class="sub">lúc '+z[0].slice(11,16)+'</div>')).join('')}</div><h2>Giá biên ngày ${D(d)} (đ/kWh)</h2>${cv('f1')}<h2>Số liệu chi tiết (mới nhất ở trên)</h2>${tbl(['Thời điểm',...nm.map(n=>n+' (đ/kWh)')],b.slice().reverse().map(r=>[T(r[0]),...[1,2,3,4].map(i=>F(N(r[i]),1))]))}`},()=>{const a=MK();if(!a.length)return;const d=last(a)[0].slice(0,10),b=a.filter(r=>r[0].slice(0,10)==d);ch('f1','line',b.map(r=>r[0].slice(11,16)),['Miền Bắc','Miền Trung','Miền Nam','Hệ thống'].map((n,i)=>({label:n,data:b.map(r=>N(r[i+1]))})),b.length<4?3:0)}],
 'nhat-ky':['Nhật ký vận hành',['staff','leader'],()=>window.NK?NK.html():'',()=>window.NK&&NK.init()]};
 function show(){const ok=Object.keys(views).filter(k=>views[k][1].includes(ROLE)),k=ok.includes(location.hash.slice(1))?location.hash.slice(1):'tong-quan';document.querySelectorAll('.s').forEach(s=>s.classList.toggle('on',s.id=='s-'+k));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.k==k));if(!done[k]){done[k]=1;$('#s-'+k).innerHTML=views[k][2]();views[k][3]()}}
 function start(){$('#lo').style.display='none';const ok=Object.keys(views).filter(k=>views[k][1].includes(ROLE));$('#nav').innerHTML=ok.map(k=>`<button data-k="${k}">${views[k][0]}</button>`).join('');$('#app').innerHTML=ok.map(k=>`<section class="s" id="s-${k}"></section>`).join('');done={};const a=R('ThuyVan');$('#upd').textContent='Cập nhật: '+(a.length?TH(last(a)[0]):TH(DATA.updated));show()}
-async function go(pw,auto){if(!auto)$('#msg').textContent='Đang tải...';try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pw})}),j=await r.json();if(j.error)throw new Error(j.error=='server'?'server: '+j.detail:j.error);DATA=j;ROLE=j.role;PWD=pw;try{sessionStorage.setItem('pw',pw)}catch(e){}Object.values(Chart.instances).forEach(c=>c.destroy());start();if(!timer)timer=setInterval(()=>go(pw,true),600000)}catch(e){if(auto)return;try{sessionStorage.removeItem('pw')}catch(x){}$('#lo').style.display='flex';$('#msg').textContent=e.message=='wrong'?'Sai mật khẩu':e.message=='locked'?'Nhập sai quá nhiều lần, thử lại sau 10 phút':e.message.startsWith('server')?'Lỗi từ Google Sheet: '+e.message.slice(8):'Không kết nối được, thử lại sau'}}
+// Tự làm mới dữ liệu và khoảng thời gian biểu đồ ngay sau 00:00 theo giờ máy tính.
+let midnightRefreshTimer=null;
+function scheduleMidnightRefresh(){
+  if(midnightRefreshTimer)clearTimeout(midnightRefreshTimer);
+  const now=new Date();
+  const next=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1,0,0,2,0);
+  midnightRefreshTimer=setTimeout(async()=>{
+    try{if(PWD)await go(PWD,true);}
+    finally{scheduleMidnightRefresh();}
+  },Math.max(1000,next.getTime()-Date.now()));
+}
+async function go(pw,auto){if(!auto)$('#msg').textContent='Đang tải...';try{const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({pw})}),j=await r.json();if(j.error)throw new Error(j.error=='server'?'server: '+j.detail:j.error);DATA=j;ROLE=j.role;PWD=pw;try{sessionStorage.setItem('pw',pw)}catch(e){}Object.values(Chart.instances).forEach(c=>c.destroy());start();if(!timer)timer=setInterval(()=>go(pw,true),600000);scheduleMidnightRefresh()}catch(e){if(auto)return;try{sessionStorage.removeItem('pw')}catch(x){}$('#lo').style.display='flex';$('#msg').textContent=e.message=='wrong'?'Sai mật khẩu':e.message=='locked'?'Nhập sai quá nhiều lần, thử lại sau 10 phút':e.message.startsWith('server')?'Lỗi từ Google Sheet: '+e.message.slice(8):'Không kết nối được, thử lại sau'}}
 $('#nav').onclick=e=>{if(e.target.dataset.k)location.hash=e.target.dataset.k};addEventListener('hashchange',()=>DATA&&show());
 const SV='<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">',EYE=SV+'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>',EYE_OFF=SV+'<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
 function setPw(s){$('#pw').type=s?'text':'password';$('#eye').innerHTML=s?EYE_OFF:EYE;$('#eye').setAttribute('aria-label',s?'Ẩn mật khẩu':'Hiện mật khẩu')}
