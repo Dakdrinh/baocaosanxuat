@@ -52,7 +52,7 @@ input,select{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-rad
 const API='https://script.google.com/macros/s/AKfycbxVAr0-FEITaZVaAe5tohuAw-5hfxx-7ATUGiWXoUgOJ4egkwft8htMGwwR9dLVbfrbUg/exec';
 const $=s=>document.querySelector(s),N=x=>x===''||x==null?0:Number(String(x).replace(',','.'))||0,F=(n,d=0)=>Number(n).toLocaleString('vi-VN',{minimumFractionDigits:d,maximumFractionDigits:d}),sum=a=>a.reduce((x,y)=>x+y,0);
 const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); // dùng cho phần hiển thị trạng thái các ô tick (trang Thuỷ văn)
-const D=s=>String(s).slice(8,10)+'/'+String(s).slice(5,7)+'/'+String(s).slice(0,4),DM=s=>String(s).slice(8,10)+'/'+String(s).slice(5,7),T=s=>D(s)+' '+String(s).slice(11,16),TH=s=>String(s).slice(11,16)+' '+D(s),P=s=>new Date(String(s).replace(' ','T'));
+const D=s=>String(s).slice(8,10)+'/'+String(s).slice(5,7)+'/'+String(s).slice(0,4),DM=s=>String(s).slice(8,10)+'/'+String(s).slice(5,7),T=s=>D(s)+' '+String(s).slice(11,16),TH=s=>String(s).slice(11,16)+' '+D(s),THS=s=>/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(String(s))?TH(s):String(s),P=s=>new Date(String(s).replace(' ','T'));
 let DATA=null,ROLE='',done={},timer=null;
 const R=n=>DATA.tabs[n]?DATA.tabs[n].rows:[],last=a=>a[a.length-1],cs=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const MK=()=>R('ThiTruongDien').slice().sort((x,y)=>String(x[0])<String(y[0])?-1:String(x[0])>String(y[0])?1:0);
@@ -91,7 +91,7 @@ function spillway(){
   return `<h2>Tình trạng cửa van cung</h2>
     <div class="card">
       <div class="gate-grid">${vals.map((v,i)=>gate('CVC'+(i+1),v)).join('')}</div>
-      <div class="gate-info"><span>Thời điểm cập nhật: ${stamp?T(stamp):'–'}</span><span>Màu xanh: phần cửa đang mở · Màu xám: phần còn đóng</span></div>
+      <div class="gate-info"><span>Thời điểm cập nhật: ${stamp?TH(stamp):'–'}</span><span>Màu xanh: phần cửa đang mở · Màu xám: phần còn đóng</span></div>
     </div>
     <div class="grid">${card('Tổng lưu lượng xả tràn',F(q,2),'m³/s')}</div>`;
 }
@@ -169,7 +169,7 @@ function renderForecast(s){
   if(!FORECAST_STATE){if(box)box.textContent='Phản hồi trạng thái dự báo không đúng định dạng.';return;}
   s=FORECAST_STATE;
   const state=s.enabled?'<b style="color:var(--o)">ĐANG CÓ DỰ BÁO MƯA LỚN</b>':'<b style="color:var(--g)">CHƯA BẬT CẢNH BÁO MƯA LỚN</b>';
-  box.innerHTML=state+(s.bulletin?`<div>Số hiệu bản tin: <b>${esc(s.bulletin)}</b></div>`:'')+(s.updated?`<div>Thời điểm cập nhật: ${esc(s.updated)}</div>`:'')+(s.updater?`<div>Người cập nhật: ${esc(s.updater)}</div>`:'');
+  box.innerHTML=state+(s.bulletin?`<div>Số hiệu bản tin: <b>${esc(s.bulletin)}</b></div>`:'')+(s.updated?`<div>Thời điểm cập nhật: ${esc(THS(s.updated))}</div>`:'')+(s.updater?`<div>Người cập nhật: ${esc(s.updater)}</div>`:'');
   const toggle=$('#forecastOn'), bulletin=$('#forecastBulletin');
   if(toggle){toggle.checked=!!s.enabled;bulletin.value=s.bulletin||'';}
 }
@@ -216,7 +216,7 @@ function renderStoragePermission(s){
   const state=s.enabled
     ?'<b style="color:var(--g)">ĐÃ CẬP NHẬT CHO PHÉP TÍCH NƯỚC CUỐI MÙA LŨ</b>'
     :'<b style="color:var(--o)">CHƯA BẬT TRẠNG THÁI CHO PHÉP TÍCH NƯỚC</b>';
-  box.innerHTML=state+(s.bulletin?`<div>Số hiệu văn bản: <b>${esc(s.bulletin)}</b></div>`:'')+(s.updated?`<div>Thời điểm cập nhật: ${esc(s.updated)}</div>`:'')+(s.updater?`<div>Người cập nhật: ${esc(s.updater)}</div>`:'');
+  box.innerHTML=state+(s.bulletin?`<div>Số hiệu văn bản: <b>${esc(s.bulletin)}</b></div>`:'')+(s.updated?`<div>Thời điểm cập nhật: ${esc(THS(s.updated))}</div>`:'')+(s.updater?`<div>Người cập nhật: ${esc(s.updater)}</div>`:'');
   const toggle=$('#storageOn'), bulletin=$('#storageBulletin');
   if(toggle){toggle.checked=!!s.enabled;bulletin.value=s.bulletin||'';}
 }
@@ -263,7 +263,7 @@ function renderDroughtElNino(s){
   const state=s.enabled
     ?'<b style="color:var(--o)">ĐANG BẬT CẢNH BÁO HẠN HÁN / THIẾU NƯỚC – EL NIÑO</b>'
     :'<b style="color:var(--g)">CHƯA BẬT CẢNH BÁO HẠN HÁN / THIẾU NƯỚC – EL NIÑO</b>';
-  box.innerHTML=state+(s.bulletin?`<div>Số hiệu văn bản / thông báo: <b>${esc(s.bulletin)}</b></div>`:'')+(s.updated?`<div>Thời điểm cập nhật: ${esc(s.updated)}</div>`:'')+(s.updater?`<div>Người cập nhật: ${esc(s.updater)}</div>`:'');
+  box.innerHTML=state+(s.bulletin?`<div>Số hiệu văn bản / thông báo: <b>${esc(s.bulletin)}</b></div>`:'')+(s.updated?`<div>Thời điểm cập nhật: ${esc(THS(s.updated))}</div>`:'')+(s.updater?`<div>Người cập nhật: ${esc(s.updater)}</div>`:'');
   const toggle=$('#droughtElNinoOn'), bulletin=$('#droughtElNinoBulletin');
   if(toggle){toggle.checked=!!s.enabled;bulletin.value=s.bulletin||'';}
 }
@@ -300,7 +300,7 @@ function renderNoRain10d(s){
   const state=s.enabled
     ?'<b style="color:var(--g)">ĐÃ XÁC NHẬN: KHÔNG CÓ MƯA LŨ TRONG 10 NGÀY TỚI</b>'
     :'<b style="color:var(--o)">CHƯA XÁC NHẬN (coi như có mưa lũ trong 10 ngày tới)</b>';
-  box.innerHTML=state+(s.bulletin?`<div>Số hiệu bản tin: <b>${esc(s.bulletin)}</b></div>`:'')+(s.updated?`<div>Thời điểm cập nhật: ${esc(s.updated)}</div>`:'')+(s.updater?`<div>Người cập nhật: ${esc(s.updater)}</div>`:'');
+  box.innerHTML=state+(s.bulletin?`<div>Số hiệu bản tin: <b>${esc(s.bulletin)}</b></div>`:'')+(s.updated?`<div>Thời điểm cập nhật: ${esc(THS(s.updated))}</div>`:'')+(s.updater?`<div>Người cập nhật: ${esc(s.updater)}</div>`:'');
   const toggle=$('#noRain10dOn'), bulletin=$('#noRain10dBulletin');
   if(toggle){toggle.checked=!!s.enabled;bulletin.value=s.bulletin||'';}
 }
@@ -343,7 +343,7 @@ async function loadNoRain10d(){
 
 function assessment(){
   const tv=R('ThuyVan'),dt=R('DapTran');
-  const fmtTime=k=>k?`${k.slice(8,10)}/${k.slice(5,7)}/${k.slice(0,4)} ${k.slice(11,19)}`:'–';
+  const fmtTime=k=>k?`${k.slice(11,16)} ${k.slice(8,10)}/${k.slice(5,7)}/${k.slice(0,4)}`:'–';
   const by=a=>{const m=new Map();a.forEach(r=>{const k=stampKey(r[0]);if(k)m.set(k,r)});return [...m.entries()].sort((x,y)=>x[0].localeCompare(y[0]))};
   const ta=by(tv),da=by(dt),tm=ta.at(-1),dm=da.at(-1),tmap=new Map(ta),dmap=new Map(da);
   const latestTv=tm?.[0]||'',latestDt=dm?.[0]||'',latestCommon=[...tmap.keys()].filter(k=>dmap.has(k)).sort().at(-1)||'';
