@@ -95,7 +95,7 @@ function spillway(){
       <div class="gate-grid">${vals.map((v,i)=>gate('CVC'+(i+1),v)).join('')}</div>
       <div class="gate-info"><span>Thời điểm cập nhật: ${stamp?TH(stamp):'–'}</span><span>Màu xanh: phần cửa đang mở · Màu xám: phần còn đóng</span></div>
     </div>
-    <div class="grid">${card('Tổng lưu lượng xả tràn',F(q,2),'m³/s')}</div>`;
+    <div class="grid">${card('Tổng lưu lượng xả tràn hiện tại',F(q,2),'m³/s')}</div>`;
 }
 
 let PWD='',SR={};
