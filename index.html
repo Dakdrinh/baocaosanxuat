@@ -40,15 +40,11 @@ table{border-collapse:collapse;width:100%;font-size:calc(14px + 1.2px)}
 input,select{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx)}
 .sr{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.btn{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 16px}
 .s{display:none}.s.on{display:block}svg text{fill:var(--tx);font-size:calc(12px + 1.2px)}svg .fn{font-size:calc(13.5px + 1.2px)}svg .fv{font-size:calc(13.5px + 1.2px);font-weight:700}
-.dam-scroll{display:block;position:relative;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow-x:scroll;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;touch-action:pan-x;scrollbar-width:auto;scrollbar-color:var(--ac) var(--bd)}
-.dam-scroll svg{display:block!important;width:1000px!important;min-width:1000px!important;max-width:none!important;height:auto!important;margin:0!important}
+.dam-scroll{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
+.dam-scroll svg{display:block;width:1000px;max-width:none;height:auto;margin:0 auto}
 .dam-scroll svg text{font-size:9.5px}
 .dam-scroll svg .fn,.dam-scroll svg .fv{font-size:10.6px}
-.dam-scroll::-webkit-scrollbar{height:9px}
-.dam-scroll::-webkit-scrollbar-track{background:var(--bd);border-radius:8px}
-.dam-scroll::-webkit-scrollbar-thumb{background:var(--ac);border-radius:8px}
-.dam-scroll-hint{display:none;margin-top:7px;text-align:center;font-size:12px;color:var(--mu)}
-@media(max-width:700px){.dam-scroll-hint{display:block}}
+@media(max-width:700px){.dam-scroll svg{margin:0}}
 
 .lo{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
 .lo div{background:var(--cd);border:1px solid var(--bd);border-radius:14px;padding:20px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px}
@@ -128,7 +124,7 @@ function dam(h,Q,pc){
     ${fl(475,150,'Q tràn',(Q[2]===null||Q[2]===undefined?'–':f(Q[2]))+' m³/s')}
     ${fl(513,215,'Q chạy máy',f(Q[1])+' m³/s')}
     ${fl(556,286,'Q ống xả',F(Q[3],2)+' m³/s')}
-  </svg><div class="dam-scroll-hint">← Vuốt ngang hình để xem đầy đủ các thông số lưu lượng →</div></div>`;
+  </svg></div>`;
 }
 
 function spillway(){
