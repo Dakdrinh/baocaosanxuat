@@ -1186,7 +1186,36 @@ const HYDRO_DEMO_HTML = `<!DOCTYPE html>
     tr.active { background: rgba(26,111,181,0.09); outline: 1px solid var(--accent); }
     .hidden { display: none; }
     .foot { margin-top: 16px; font-size: 0.82rem; color: var(--muted); }
-  </style>
+  
+    /* Mobile contrast fix for the proposed discharge result. */
+    @media (max-width: 540px) {
+      .hero-answer {
+        background: linear-gradient(135deg, #eaf3fa 0%, #f4f8fc 100%);
+        border-color: #48ad83;
+      }
+      .hero-answer .hero-label { color: #38566d; }
+      .hero-answer .hero-value { color: #123b5a; }
+      .hero-answer .hero-range { color: #263e50; }
+
+      :root[data-theme="dark"] .hero-answer {
+        background: linear-gradient(135deg, #1b2b39 0%, #223746 100%);
+        border-color: #48c797;
+      }
+      :root[data-theme="dark"] .hero-answer .hero-label { color: #b7d5e8; }
+      :root[data-theme="dark"] .hero-answer .hero-value { color: #ffffff; }
+      :root[data-theme="dark"] .hero-answer .hero-range { color: #e1edf5; }
+    }
+    @media (max-width: 540px) and (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) .hero-answer {
+        background: linear-gradient(135deg, #1b2b39 0%, #223746 100%);
+        border-color: #48c797;
+      }
+      :root:not([data-theme="light"]) .hero-answer .hero-label { color: #b7d5e8; }
+      :root:not([data-theme="light"]) .hero-answer .hero-value { color: #ffffff; }
+      :root:not([data-theme="light"]) .hero-answer .hero-range { color: #e1edf5; }
+    }
+
+</style>
 </head>
 <body>
   <div class="wrap">
