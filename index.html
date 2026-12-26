@@ -40,11 +40,13 @@ table{border-collapse:collapse;width:100%;font-size:calc(14px + 1.2px)}
 input,select{font:inherit;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--cd);color:var(--tx)}
 .sr{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.btn{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 16px}
 .s{display:none}.s.on{display:block}svg text{fill:var(--tx);font-size:calc(12px + 1.2px)}svg .fn{font-size:calc(13.5px + 1.2px)}svg .fv{font-size:calc(13.5px + 1.2px);font-weight:700}
-.dam-scroll{width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin}
-.dam-scroll svg{display:block;width:1000px;max-width:none;height:auto;margin:0 auto}
-.dam-scroll svg text{font-size:9.5px}
-.dam-scroll svg .fn,.dam-scroll svg .fv{font-size:10.6px}
-@media(max-width:700px){.dam-scroll svg{margin:0}}
+.dam-scroll{display:block;width:100%;min-width:0;max-width:100%;overflow:hidden;box-sizing:border-box}
+.dam-scroll svg.dam-desktop{display:block;width:100%;max-width:1000px;height:auto;margin:0 auto}
+.dam-scroll svg.dam-mobile{display:none}
+@media(max-width:700px){
+  .dam-scroll svg.dam-desktop{display:none}
+  .dam-scroll svg.dam-mobile{display:block;width:100%;max-width:420px;height:auto;margin:0 auto}
+}
 
 .lo{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:20;padding:16px}
 .lo div{background:var(--cd);border:1px solid var(--bd);border-radius:14px;padding:20px;width:100%;max-width:340px;display:flex;flex-direction:column;gap:10px}
@@ -90,41 +92,76 @@ const hv=r=>({t:r[0],h:N(r[1]),qt:N(r[2]),qm:N(r[3]),qo:N(r[4]),qv:N(r[5]),vt:N(
 function hday(){const a=R('ThuyVan');if(!a.length)return[];const d=P(last(a)[0]);d.setHours(d.getHours()-1);const st=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' 01:00';return a.filter(r=>r[0]>=st).map(hv)}
 const CX=document.createElement('canvas').getContext('2d'),mw=t=>{CX.font='10.6px '+getComputedStyle(document.body).fontFamily;return CX.measureText(t).width};
 function dam(h,Q,pc){
-  const y=x=>270-(Math.min(Math.max(Number(x)||375,370),412)-375)/35*180,
-    w=y(h),f=n=>F(n,1),B=t=>`<tspan style="font-weight:700">${t}</tspan>`,
+  const level=Math.min(Math.max(Number(h)||375,370),412),
+    y=x=>270-(Math.min(Math.max(Number(x)||375,370),412)-375)/35*180,
+    w=y(level),f=n=>F(n,1),B=t=>`<tspan style="font-weight:700">${t}</tspan>`,
     tot=Q.slice(1).every(v=>v!==null&&v!==undefined&&Number.isFinite(Number(v)))?Q[1]+Q[2]+Q[3]:null,
     cy=Math.round((Math.max(w,90)+300)/2),
     labelY=w>275?w-8:w+18,
     fl=(x,ya,n,v)=>{
       const L=Math.ceil(mw(n))+8;
       return `<text class="fn" x="${x}" y="${ya-9}">${n}</text><line x1="${x}" y1="${ya}" x2="${x+L}" y2="${ya}" stroke="#1a6fb5" stroke-width="2" marker-end="url(#ar)"/><text class="fv" x="${x+L+10}" y="${ya+5}">${v}</text>`;
-    };
-  return `<div class="dam-scroll" tabindex="0" role="region" aria-label="Hình minh họa hồ chứa; vuốt ngang để xem toàn bộ trên điện thoại"><svg viewBox="0 0 720 340" role="img" aria-label="Mặt cắt hồ chứa và thân đập">
-    <title>Minh hoạ hồ chứa và thân đập</title>
-    <desc>Mặt cắt hồ chứa với MNDBT, MNC, mực nước hiện tại, tỉ lệ dung tích và các lưu lượng</desc>
-    <defs>
-      <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="#1a6fb5" stroke-width="1.6"/></marker>
-      <clipPath id="lk"><path d="M70 60L70 80C80 200 140 295 260 300L400 300L400 60Z"/></clipPath>
-    </defs>
-    <path d="M40 80L70 80C80 200 140 295 260 300L580 300L580 330L40 330Z" fill="#8b7a63" opacity=".35"/>
-    <g clip-path="url(#lk)">
-      <rect x="60" y="${w}" width="340" height="${Math.max(0,300-w)}" fill="#2f86d6" opacity=".6"/>
-      <line x1="60" x2="400" y1="${w}" y2="${w}" stroke="#fff" stroke-width="2"/>
-    </g>
-    <path d="M70 80C80 200 140 295 260 300L400 300" fill="none" stroke="#8b7a63" stroke-width="2"/>
-    <line x1="70" x2="400" y1="${y(410)}" y2="${y(410)}" stroke="#1e8e5a" stroke-dasharray="5 4"/>
-    <line x1="165" x2="400" y1="${y(375)}" y2="${y(375)}" stroke="#c0392b" stroke-dasharray="5 4"/>
-    <polygon points="400,70 430,70 560,300 400,300" fill="#c9cfd6" stroke="#8a939d" stroke-width="1.5"/>
-    <text x="392" y="${y(410)-5}" text-anchor="end">MNDBT ${B('410 m')}</text>
-    <text x="392" y="${labelY}" text-anchor="end">Hiện tại ${B(F(h,2)+' m')}</text>
-    <text x="392" y="${y(375)-5}" text-anchor="end">MNC ${B('375 m')}</text>
-    <text class="fv" x="250" y="${cy+5}" text-anchor="middle">${F(pc,2)}%</text>
-    ${fl(10,40,'Q về hồ',f(Q[0])+' m³/s')}
-    ${fl(450,40,'Tổng Q về hạ du',(tot===null?'–':f(tot))+' m³/s')}
-    ${fl(475,150,'Q tràn',(Q[2]===null||Q[2]===undefined?'–':f(Q[2]))+' m³/s')}
-    ${fl(513,215,'Q chạy máy',f(Q[1])+' m³/s')}
-    ${fl(556,286,'Q ống xả',F(Q[3],2)+' m³/s')}
-  </svg></div>`;
+    },
+    fm=(ya,n,v)=>{
+      const L=Math.ceil(mw(n))+8;
+      return `<text class="fn" x="16" y="${ya-8}">${n}</text><line x1="16" y1="${ya}" x2="${16+L}" y2="${ya}" stroke="#1a6fb5" stroke-width="2" marker-end="url(#arm)"/><text class="fv" x="${16+L+10}" y="${ya+5}">${v}</text>`;
+    },
+    mobileWaterY=Math.max(42,Math.min(210,42+(410-level)*4.8)),
+    mobileLevelLabelY=mobileWaterY>184?mobileWaterY-18:mobileWaterY+14;
+  return `<div class="dam-scroll" role="group" aria-label="Hình minh họa hồ chứa và các thông số lưu lượng">
+    <svg class="dam-desktop" viewBox="0 0 720 340" role="img" aria-label="Mặt cắt hồ chứa và thân đập">
+      <title>Minh hoạ hồ chứa và thân đập</title>
+      <desc>Mặt cắt hồ chứa với MNDBT, MNC, mực nước hiện tại, tỉ lệ dung tích và các lưu lượng</desc>
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="#1a6fb5" stroke-width="1.6"/></marker>
+        <clipPath id="lk"><path d="M70 60L70 80C80 200 140 295 260 300L400 300L400 60Z"/></clipPath>
+      </defs>
+      <path d="M40 80L70 80C80 200 140 295 260 300L580 300L580 330L40 330Z" fill="#8b7a63" opacity=".35"/>
+      <g clip-path="url(#lk)">
+        <rect x="60" y="${w}" width="340" height="${Math.max(0,300-w)}" fill="#2f86d6" opacity=".6"/>
+        <line x1="60" x2="400" y1="${w}" y2="${w}" stroke="#fff" stroke-width="2"/>
+      </g>
+      <path d="M70 80C80 200 140 295 260 300L400 300" fill="none" stroke="#8b7a63" stroke-width="2"/>
+      <line x1="70" x2="400" y1="${y(410)}" y2="${y(410)}" stroke="#1e8e5a" stroke-dasharray="5 4"/>
+      <line x1="165" x2="400" y1="${y(375)}" y2="${y(375)}" stroke="#c0392b" stroke-dasharray="5 4"/>
+      <polygon points="400,70 430,70 560,300 400,300" fill="#c9cfd6" stroke="#8a939d" stroke-width="1.5"/>
+      <text x="392" y="${y(410)-5}" text-anchor="end">MNDBT ${B('410 m')}</text>
+      <text x="392" y="${labelY}" text-anchor="end">Hiện tại ${B(F(level,2)+' m')}</text>
+      <text x="392" y="${y(375)-5}" text-anchor="end">MNC ${B('375 m')}</text>
+      <text class="fv" x="250" y="${cy+5}" text-anchor="middle">${F(pc,2)}%</text>
+      ${fl(10,40,'Q về hồ',f(Q[0])+' m³/s')}
+      ${fl(450,40,'Tổng Q về hạ du',(tot===null?'–':f(tot))+' m³/s')}
+      ${fl(475,150,'Q tràn',(Q[2]===null||Q[2]===undefined?'–':f(Q[2]))+' m³/s')}
+      ${fl(513,215,'Q chạy máy',f(Q[1])+' m³/s')}
+      ${fl(556,286,'Q ống xả',F(Q[3],2)+' m³/s')}
+    </svg>
+    <svg class="dam-mobile" viewBox="0 0 360 500" role="img" aria-label="Hình minh họa hồ chứa và các thông số lưu lượng trên điện thoại">
+      <title>Minh họa hồ chứa Đakđrinh</title>
+      <defs>
+        <marker id="arm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M2 1L8 5L2 9" fill="none" stroke="#1a6fb5" stroke-width="1.6"/></marker>
+        <clipPath id="lkm"><path d="M24 42L24 62C30 145 75 205 145 210L250 210L250 42Z"/></clipPath>
+      </defs>
+      <path d="M12 62L24 62C30 145 75 205 145 210L330 210L330 232L12 232Z" fill="#8b7a63" opacity=".35"/>
+      <g clip-path="url(#lkm)">
+        <rect x="20" y="${mobileWaterY}" width="230" height="${Math.max(0,210-mobileWaterY)}" fill="#2f86d6" opacity=".68"/>
+        <line x1="20" x2="250" y1="${mobileWaterY}" y2="${mobileWaterY}" stroke="#fff" stroke-width="1.5"/>
+      </g>
+      <path d="M24 62C30 145 75 205 145 210L250 210" fill="none" stroke="#8b7a63" stroke-width="2"/>
+      <line x1="24" x2="250" y1="42" y2="42" stroke="#1e8e5a" stroke-dasharray="5 4"/>
+      <line x1="65" x2="250" y1="210" y2="210" stroke="#c0392b" stroke-dasharray="5 4"/>
+      <polygon points="250,35 270,35 330,210 250,210" fill="#c9cfd6" stroke="#8a939d" stroke-width="1.5"/>
+      <text x="242" y="37" text-anchor="end">MNDBT <tspan font-weight="700">410 m</tspan></text>
+      <text x="242" y="${mobileLevelLabelY}" text-anchor="end">Hiện tại <tspan font-weight="700">${F(level,2)} m</tspan></text>
+      <text x="242" y="204" text-anchor="end">MNC <tspan font-weight="700">375 m</tspan></text>
+      <text class="fv" x="135" y="137" text-anchor="middle">${F(pc,2)}%</text>
+      <line x1="12" x2="348" y1="250" y2="250" stroke="currentColor" opacity=".18" stroke-width="1"/>
+      ${fm(278,'Q về hồ',f(Q[0])+' m³/s')}
+      ${fm(322,'Tổng Q về hạ du',(tot===null?'–':f(tot))+' m³/s')}
+      ${fm(366,'Q tràn',(Q[2]===null||Q[2]===undefined?'–':f(Q[2]))+' m³/s')}
+      ${fm(410,'Q chạy máy',f(Q[1])+' m³/s')}
+      ${fm(454,'Q ống xả',F(Q[3],2)+' m³/s')}
+    </svg>
+  </div>`;
 }
 
 function spillway(){
