@@ -951,39 +951,100 @@ function avgHydroTimeOptions(){
 }
 function changeAverageFrequency(){avgHydroTimeOptions();updateAverageHydrology()}
 function updateAverageHydrology(){
-  const dateEl=document.getElementById('hv-avg-date'),timeEl=document.getElementById('hv-avg-time'),out=document.getElementById('hv-average-result');
-  if(!dateEl||!timeEl||!out)return;
-  const date=dateEl.value, endTime=timeEl.value, freq=Number(document.getElementById('hv-avg-frequency')?.value||3);
-  if(!date){out.innerHTML='<div class="hv-average-missing">Thiếu dữ liệu ngày.</div>';return}
-  const [yy,mm,dd]=date.split('-').map(Number), endDate=new Date(yy,mm-1,dd);
+  const dateEl=document.getElementById('hv-avg-date');
+  const timeEl=document.getElementById('hv-avg-time');
+  const out=document.getElementById('hv-average-result');
+  const freqEl=document.getElementById('hv-avg-frequency');
+  if(!dateEl||!timeEl||!out||!freqEl)return;
+
+  const date=dateEl.value;
+  const endTime=timeEl.value;
+  const freq=Number(freqEl.value);
+
+  if(!date){
+    out.innerHTML='<div class="hv-average-missing">Thiếu dữ liệu ngày.</div>';
+    return;
+  }
+  if(![3,6].includes(freq)){
+    out.innerHTML='<div class="hv-average-missing">Tần suất không hợp lệ.</div>';
+    return;
+  }
+
+  const allowedTimes=freq===6
+    ? ['07:00','13:00','19:00','01:00']
+    : ['04:00','07:00','10:00','13:00','16:00','19:00','22:00','01:00'];
+  if(!allowedTimes.includes(endTime)){
+    out.innerHTML='<div class="hv-average-missing">Thời điểm không phù hợp với tần suất đã chọn.</div>';
+    return;
+  }
+
+  // Ngày đã chọn luôn là ngày kết thúc, kể cả khi thời điểm là 01:00.
+  // Dùng UTC để phép cộng/trừ giờ không bị ảnh hưởng bởi múi giờ trình duyệt.
+  const dateMatch=date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if(!dateMatch){
+    out.innerHTML='<div class="hv-average-missing">Ngày chọn không hợp lệ.</div>';
+    return;
+  }
+  const [,ys,ms,ds]=dateMatch;
   const endHour=Number(endTime.slice(0,2));
-  if(endHour===1)endDate.setDate(endDate.getDate()+1);
+  const endMs=Date.UTC(Number(ys),Number(ms)-1,Number(ds),endHour,0,0);
+  const startMs=endMs-freq*60*60*1000;
   const pad=n=>String(n).padStart(2,'0');
-  const dateKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-  const endStamp=`${dateKey(endDate)} ${endTime}`;
-  // Tính từ chính GIỜ kết thúc, không trừ giờ trên mốc 00:00.
-  // Chu kỳ cố định trong ngày bắt đầu từ 01:00; mốc 01:00
-  // được hiểu là 01:00 của ngày kế tiếp.
-  const startDate=new Date(endDate);
-  startDate.setHours(endHour-freq,0,0,0);
-  const startStamp=`${dateKey(startDate)} ${pad(startDate.getHours())}:00`;
-  const startLabel=`${pad(startDate.getHours())}:00 ngày ${pad(startDate.getDate())}/${pad(startDate.getMonth()+1)}/${startDate.getFullYear()}`;
-  const endLabel=`${endTime} ngày ${pad(endDate.getDate())}/${pad(endDate.getMonth()+1)}/${endDate.getFullYear()}`;
-  const tv=(R('ThuyVan')||[]).map(r=>({k:stampKey(r[0]).slice(0,16),r})).filter(x=>x.k);
-  const dt=(R('DapTran')||[]).map(r=>({k:stampKey(r[0]).slice(0,16),r})).filter(x=>x.k);
-  const at=(arr,k)=>arr.find(x=>x.k===k)?.r||null;
-  const parse=(v)=>v==null||String(v).trim()===''?null:Number(String(v).replace(',','.'));
-  const levelRow=at(tv,endStamp), spillRow=at(dt,endStamp);
-  const hours=[];
-  const cur=new Date(startDate);cur.setHours(cur.getHours()+1,0,0,0);
-  const finish=new Date(endDate);finish.setHours(endHour,0,0,0);
-  while(cur<=finish){hours.push(`${dateKey(cur)} ${pad(cur.getHours())}:00`);cur.setHours(cur.getHours()+1)}
-  const average=index=>{
-    const vals=hours.map(k=>parse(at(tv,k)?.[index]));
-    return vals.length&&vals.every(v=>v!==null&&Number.isFinite(v))?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+  const keyAt=ms=>{
+    const d=new Date(ms);
+    return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:00`;
   };
-  const qIn=average(5),qMachine=average(3),level=parse(levelRow?.[1]),qSpill=parse(spillRow?.[5]);
-  const fmt=(v,d=2)=>v===null||!Number.isFinite(v)?'<span class="hv-average-missing">Thiếu dữ liệu</span>':F(v,d);
+  const labelAt=ms=>{
+    const d=new Date(ms);
+    return `${pad(d.getUTCHours())}:00 ngày ${pad(d.getUTCDate())}/${pad(d.getUTCMonth()+1)}/${d.getUTCFullYear()}`;
+  };
+
+  const endKey=keyAt(endMs);
+  const startLabel=labelAt(startMs);
+  const endLabel=labelAt(endMs);
+
+  // Lấy đúng freq mốc giờ: từ giờ sau thời điểm bắt đầu đến hết giờ kết thúc.
+  // 3h/04:00 => 01:00–04:00; tính trung bình 02, 03, 04.
+  // 3h/01:00 => 22:00 hôm trước–01:00; tính trung bình 23, 00, 01.
+  // 6h/07:00 => 01:00–07:00; tính trung bình 02, 03, 04, 05, 06, 07.
+  // 6h/01:00 => 19:00 hôm trước–01:00; tính trung bình 20, 21, 22, 23, 00, 01.
+  const hours=[];
+  for(let i=1;i<=freq;i++)hours.push(keyAt(startMs+i*60*60*1000));
+
+  const toMap=rows=>{
+    const map=new Map();
+    (rows||[]).forEach(r=>{
+      const k=stampKey(r[0]);
+      if(k)map.set(k.slice(0,16),r);
+    });
+    return map;
+  };
+  const tvMap=toMap(R('ThuyVan'));
+  const dtMap=toMap(R('DapTran'));
+  const parse=v=>{
+    if(v==null||String(v).trim()==='')return null;
+    const n=Number(String(v).trim().replace(',','.'));
+    return Number.isFinite(n)?n:null;
+  };
+  const levelRow=tvMap.get(endKey)||null;
+  const spillRow=dtMap.get(endKey)||null;
+
+  const average=index=>{
+    const values=hours.map(k=>parse(tvMap.get(k)?.[index]));
+    if(values.length!==freq||values.some(v=>v===null))return null;
+    return values.reduce((total,v)=>total+v,0)/freq;
+  };
+
+  // Sheet ThuyVan: cột B=mực nước, D=Q chạy máy, F=Q về hồ.
+  // Sheet DapTran: cột F=Q xả tràn.
+  const level=parse(levelRow?.[1]);
+  const qIn=average(5);
+  const qMachine=average(3);
+  const qSpill=parse(spillRow?.[5]);
+  const fmt=(v,d=2)=>v===null
+    ? '<span class="hv-average-missing">Thiếu dữ liệu</span>'
+    : F(v,d);
+
   out.innerHTML=`<div class="hv-average-heading">Từ ${startLabel} đến ${endLabel}</div>
     <ul>
       <li><span>Mực nước hồ:</span><b>${fmt(level,2)}${level===null?'':' m'}</b></li>
