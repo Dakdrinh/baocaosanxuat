@@ -824,24 +824,7 @@ function assessment(){
         <ul class="hv-list"><li><span id="hv-downstream-result-label">Mực nước hạ du lúc ${latestTv ? String(latestTv).slice(11,16)+' '+String(latestTv).slice(8,10)+'/'+String(latestTv).slice(5,7)+'/'+String(latestTv).slice(0,4) : '--:-- --/--/----'}:</span><b>${f(displayStation,2)} m.</b></li></ul>
         ${displayStation!==null?alarmHtml:`<div class="hv-alerts hv-alert-empty">Chưa có số liệu mực nước Trà Khúc hợp lệ.</div>`}
       </section>
-      <section class="hv-card hv-average">
-        <h3>THỦY VĂN TRUNG BÌNH</h3>
-        <div class="hv-average-controls">
-          <label>Chọn ngày:
-            <input type="date" id="hv-avg-date" value="${latestTv ? String(latestTv).slice(0,10) : ''}" onchange="updateAverageHydrology()">
-          </label>
-          <label>Chọn thời điểm:
-            <select id="hv-avg-time" onchange="updateAverageHydrology()"></select>
-          </label>
-          <label>Chọn tần suất:
-            <select id="hv-avg-frequency" onchange="changeAverageFrequency()">
-              <option value="3">3h/lần</option>
-              <option value="6">6h/lần</option>
-            </select>
-          </label>
-        </div>
-        <div id="hv-average-result" class="hv-average-result"></div>
-      </section>
+
       </div>
       <div class="hv-col hv-col-right">
       <section class="hv-card hv-gates"><h3>ĐỘ MỞ CÁC CỬA VAN CUNG</h3>
@@ -919,6 +902,24 @@ function assessment(){
                        <div class="hv-warnbox">Số liệu tại thời điểm chọn: H hồ ${f(v.h,2)} m (mực nước cao nhất theo thời kỳ ${floodMaxLevel!==null?f(floodMaxLevel,1)+' m':'–'}), Q về hồ ${f(v.qIn,1)} m³/s, ${rainForecastActive?'có':'không có'} dự báo mưa lớn, hạ du ${preferredDownstreamStation?preferredDownstreamStation.name+' '+f(preferredDownstreamStation.value,2)+' m':'chưa có dữ liệu'}. Các điều kiện này không khớp chế độ nào<br>Trưởng ca căn cứ quy trình vận hành được duyệt.</div>`
                       : `<div class="hv-calc">Chưa đủ cơ sở để xác định chế độ vận hành mùa lũ.</div>
                        <div class="hv-warnbox">Cần dữ liệu ThuyVan và DapTran khớp thời điểm, mực nước hồ, các lưu lượng Q, ít nhất một mực nước hạ du hợp lệ và trạng thái đã xác nhận của cảnh báo mưa lớn तथा cảnh báo hạn hán/thiếu nước – El Niño để loại trừ đầy đủ các chế độ 1–6 (gồm cả trạng thái cho phép tích nước). Không tự động kết luận chế độ bình thường khi thiếu dữ liệu.</div>`}`}` }
+      </section>
+      <section class="hv-card hv-average">
+        <h3>THỦY VĂN TRUNG BÌNH</h3>
+        <div class="hv-average-controls">
+          <label>Chọn ngày:
+            <input type="date" id="hv-avg-date" value="${latestTv ? String(latestTv).slice(0,10) : ''}" onchange="updateAverageHydrology()">
+          </label>
+          <label>Chọn thời điểm:
+            <select id="hv-avg-time" onchange="updateAverageHydrology()"></select>
+          </label>
+          <label>Chọn tần suất:
+            <select id="hv-avg-frequency" onchange="changeAverageFrequency()">
+              <option value="6">6h/lần</option>
+              <option value="3">3h/lần</option>
+            </select>
+          </label>
+        </div>
+        <div id="hv-average-result" class="hv-average-result"></div>
       </section>
 
       </div>
