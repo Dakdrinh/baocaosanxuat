@@ -740,6 +740,16 @@ function assessment(){
   .hv-storage-card{background:var(--bg);border:1px solid var(--bd);color:var(--tx)}
   .hv-storage-note{color:var(--tx)}
   .hv-qspill{background:var(--bg);border-color:var(--bd);color:var(--tx)}
+  .hv-average{margin-top:12px}
+  .hv-average-controls{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-end;margin:8px 0 12px}
+  .hv-average-controls label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mu);min-width:115px;flex:1}
+  .hv-average-controls input,.hv-average-controls select{width:100%;min-width:0;padding:7px 8px;border:1px solid var(--bd);border-radius:7px;background:var(--cd);color:var(--tx);font:inherit}
+  .hv-average-heading{text-align:center;font-weight:750;color:var(--ac);padding:8px 0 12px;border-bottom:1px solid var(--bd);margin-bottom:8px}
+  .hv-average-result ul{list-style:none;padding:0;margin:0}
+  .hv-average-result li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--bd);color:var(--tx)}
+  .hv-average-result li:last-child{border-bottom:0}
+  .hv-average-result li b{white-space:nowrap;text-align:right}
+  .hv-average-missing{color:var(--o);font-weight:700}
   .hv-forecast{background:var(--cd);border-color:var(--bd);color:var(--tx)}
   .hv-pill{filter:saturate(.9)}
   </style>`;
@@ -813,6 +823,24 @@ function assessment(){
         </div>
         <ul class="hv-list"><li><span id="hv-downstream-result-label">Mực nước hạ du lúc ${latestTv ? String(latestTv).slice(11,16)+' '+String(latestTv).slice(8,10)+'/'+String(latestTv).slice(5,7)+'/'+String(latestTv).slice(0,4) : '--:-- --/--/----'}:</span><b>${f(displayStation,2)} m.</b></li></ul>
         ${displayStation!==null?alarmHtml:`<div class="hv-alerts hv-alert-empty">Chưa có số liệu mực nước Trà Khúc hợp lệ.</div>`}
+      </section>
+      <section class="hv-card hv-average">
+        <h3>THỦY VĂN TRUNG BÌNH</h3>
+        <div class="hv-average-controls">
+          <label>Chọn ngày:
+            <input type="date" id="hv-avg-date" value="${latestTv ? String(latestTv).slice(0,10) : ''}" onchange="updateAverageHydrology()">
+          </label>
+          <label>Chọn thời điểm:
+            <select id="hv-avg-time" onchange="updateAverageHydrology()"></select>
+          </label>
+          <label>Chọn tần suất:
+            <select id="hv-avg-frequency" onchange="changeAverageFrequency()">
+              <option value="3">3h/lần</option>
+              <option value="6">6h/lần</option>
+            </select>
+          </label>
+        </div>
+        <div id="hv-average-result" class="hv-average-result"></div>
       </section>
       </div>
       <div class="hv-col hv-col-right">
@@ -908,10 +936,66 @@ function rDay(j,b){const el=$('#sres');if(!el)return;const h=j.hydro,L1=ROLE=='l
 function rQc(j,b){const el=$('#qk');if(!el)return;el.innerHTML=card('Sản lượng hợp đồng ngày '+D(b.date),fx(j.day,0),'MWh')+card('Tổng sản lượng hợp đồng tháng '+b.date.slice(5,7)+'/'+b.date.slice(0,4),fx(j.month,0),'MWh')}
 function initDay(){const dv=R('ThuyVanNgay'),z=ROLE=='leader'?last(R('SanLuongDien')):null,d0=String(z?z[0]:(last(dv)||[])[0]||'').slice(0,10);$('#sd').value=SR.day?SR.day.body.date:(d0||ymd(new Date()));$('#sb').onclick=()=>run('day',{act:'day',date:$('#sd').value},'sres',rDay);if(SR.day)rDay(SR.day.j,SR.day.body)}
 function initSL(){const a=R('SanLuongDien'),d0=String((last(a)||[])[0]||'').slice(0,10);$('#sld').value=d0||ymd(new Date());$('#slb').onclick=()=>{const d=$('#sld').value,el=$('#slres');if(!d){el.innerHTML='<p class="sub">Hãy chọn ngày cần tra cứu.</p>';return}const r=a.find(x=>String(x[0]).slice(0,10)===d);if(!r){el.innerHTML='<p class="sub">Không tìm thấy dữ liệu sản lượng ngày '+D(d)+'.</p>';return}el.innerHTML='<h2>Kết quả ngày '+D(d)+'</h2><div class="grid g3">'+card('Sản lượng đầu cực',F(N(r[1])),'MWh')+card('Sản lượng trạm 110kV',F(N(r[2])),'MWh')+card('Sản lượng thương mại',F(N(r[3])),'MWh')+'</div>'}}
+function avgHydroTimeOptions(){
+  const freq=Number(document.getElementById('hv-avg-frequency')?.value||3);
+  const times=freq===6?['07:00','13:00','19:00','01:00']:['04:00','07:00','10:00','13:00','16:00','19:00','22:00','01:00'];
+  const sel=document.getElementById('hv-avg-time');
+  if(!sel)return;
+  const previous=sel.value;
+  sel.innerHTML=times.map(t=>`<option value="${t}">${t}</option>`).join('');
+  if(times.includes(previous))sel.value=previous;
+}
+function changeAverageFrequency(){avgHydroTimeOptions();updateAverageHydrology()}
+function updateAverageHydrology(){
+  const dateEl=document.getElementById('hv-avg-date'),timeEl=document.getElementById('hv-avg-time'),out=document.getElementById('hv-average-result');
+  if(!dateEl||!timeEl||!out)return;
+  const date=dateEl.value, endTime=timeEl.value, freq=Number(document.getElementById('hv-avg-frequency')?.value||3);
+  if(!date){out.innerHTML='<div class="hv-average-missing">Thiếu dữ liệu ngày.</div>';return}
+  const [yy,mm,dd]=date.split('-').map(Number), endDate=new Date(yy,mm-1,dd);
+  const endHour=Number(endTime.slice(0,2));
+  if(endHour===1)endDate.setDate(endDate.getDate()+1);
+  const pad=n=>String(n).padStart(2,'0');
+  const dateKey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+  const endStamp=`${dateKey(endDate)} ${endTime}`;
+  // Tính từ chính GIỜ kết thúc, không trừ giờ trên mốc 00:00.
+  // Chu kỳ cố định trong ngày bắt đầu từ 01:00; mốc 01:00
+  // được hiểu là 01:00 của ngày kế tiếp.
+  const startDate=new Date(endDate);
+  startDate.setHours(endHour-freq,0,0,0);
+  const startStamp=`${dateKey(startDate)} ${pad(startDate.getHours())}:00`;
+  const startLabel=`${pad(startDate.getHours())}:00 ngày ${pad(startDate.getDate())}/${pad(startDate.getMonth()+1)}/${startDate.getFullYear()}`;
+  const endLabel=`${endTime} ngày ${pad(endDate.getDate())}/${pad(endDate.getMonth()+1)}/${endDate.getFullYear()}`;
+  const tv=(R('ThuyVan')||[]).map(r=>({k:stampKey(r[0]).slice(0,16),r})).filter(x=>x.k);
+  const dt=(R('DapTran')||[]).map(r=>({k:stampKey(r[0]).slice(0,16),r})).filter(x=>x.k);
+  const at=(arr,k)=>arr.find(x=>x.k===k)?.r||null;
+  const parse=(v)=>v==null||String(v).trim()===''?null:Number(String(v).replace(',','.'));
+  const levelRow=at(tv,endStamp), spillRow=at(dt,endStamp);
+  const hours=[];
+  const cur=new Date(startDate);cur.setHours(cur.getHours()+1,0,0,0);
+  const finish=new Date(endDate);finish.setHours(endHour,0,0,0);
+  while(cur<=finish){hours.push(`${dateKey(cur)} ${pad(cur.getHours())}:00`);cur.setHours(cur.getHours()+1)}
+  const average=index=>{
+    const vals=hours.map(k=>parse(at(tv,k)?.[index]));
+    return vals.length&&vals.every(v=>v!==null&&Number.isFinite(v))?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+  };
+  const qIn=average(5),qMachine=average(3),level=parse(levelRow?.[1]),qSpill=parse(spillRow?.[5]);
+  const fmt=(v,d=2)=>v===null||!Number.isFinite(v)?'<span class="hv-average-missing">Thiếu dữ liệu</span>':F(v,d);
+  out.innerHTML=`<div class="hv-average-heading">Từ ${startLabel} đến ${endLabel}</div>
+    <ul>
+      <li><span>Mực nước hồ:</span><b>${fmt(level,2)}${level===null?'':' m'}</b></li>
+      <li><span>Q về trung bình:</span><b>${fmt(qIn,2)}${qIn===null?'':' m³/s'}</b></li>
+      <li><span>Q phát trung bình:</span><b>${fmt(qMachine,2)}${qMachine===null?'':' m³/s'}</b></li>
+      <li><span>Q xả tràn hiện tại:</span><b>${fmt(qSpill,2)}${qSpill===null?'':' m³/s'}</b></li>
+    </ul>`;
+}
+function initAverageHydrology(){
+  avgHydroTimeOptions();
+  updateAverageHydrology();
+}
 const views={
 'tong-quan':['Tổng quan',['staff','leader'],()=>{const dv=R('ThuyVanNgay'),L1=ROLE=='leader',z=L1?last(R('SanLuongDien')):null,d0=String(z?z[0]:(last(dv)||[])[0]||''),y=dv.find(r=>String(r[0]).slice(0,10)==d0.slice(0,10))||last(dv)||[];let s=srch('Tra cứu theo ngày','sd','sb')+'<div id="sres"></div>'+`<h2>Báo cáo vận hành ngày ${d0?D(d0):''}</h2>`;if(L1&&z){const pc=N(z[5])/plan()*100;s+=`<div class="grid g3">${card('Sản lượng thương mại ngày',F(N(z[3])),'MWh')}${card('Lũy kế tháng',F(N(z[4])),'MWh')}${card('Lũy kế năm',F(N(z[5])),'MWh',)}</div>`}return s+`<div class="grid g4">${card('Mực nước hồ cuối ngày',F(N(y[1]),2),'m')}${card('Q về TB ngày',F(N(y[2]),1),'m³/s')}${card('Q chạy máy TB ngày',F(N(y[3]),1),'m³/s')}${card('Q xả tràn TB ngày',F(N(y[5]),1),'m³/s')}</div>`+(L1?`<h2>Biểu đồ sản lượng thương mại (Đơn vị: MWh)</h2>${cv('a1')}`:'')+`<h2>Q về hồ và Q chạy máy hôm nay (Đơn vị: m³/s)</h2>${cv('a2')}`},()=>{initDay();const hd=hday();if(ROLE=='leader')ch('a1','bar',R('SanLuongDien').slice(-30).map(r=>DM(r[0])),[{label:'Thương mại',data:R('SanLuongDien').slice(-30).map(r=>N(r[3]))}]);ch('a2','line',hd.map(x=>x.t.slice(11,16)),[{label:'Q về',data:hd.map(x=>x.qv)},{label:'Q chạy máy',data:hd.map(x=>x.qm)}],hd.length<4?3:0)}],
 'san-luong':['Sản lượng',['leader'],()=>{const a=R('SanLuongDien'),z=last(a)||[],pl=plan(),y=N(z[5]),pc=y/pl*100;return`<h2>Tra cứu sản lượng theo ngày</h2>${srch('Chọn ngày cần tra cứu','sld','slb')}<div id="slres"></div><h2>Sản lượng ngày ${D(z[0]||'0000-00-00')}</h2><div class="grid">${card('Đầu cực',F(N(z[1])),'MWh')}${card('Trạm 110kV',F(N(z[2])),'MWh')}${card('Thương mại',F(N(z[3])),'MWh')}</div><div class="grid">${card('Lũy kế tháng',F(N(z[4])),'MWh')}${card('Lũy kế năm',F(y),'MWh')}${card('Từ khi vận hành',F(N(z[6])),'MWh')}</div><h2>Mức độ hoàn thành chỉ tiêu năm</h2><div class="card"><div class="bar"><i style="width:${Math.min(100,pc)}%"></i></div><div class="sub">${F(y)} / ${F(pl)} MWh, đạt ${F(pc,1)}%${pc>=100?', vượt kế hoạch '+F(y-pl)+' MWh':', còn thiếu '+F(pl-y)+' MWh'}</div></div><h2>Sản lượng ngày (Đơn vị: MWh)</h2>${cv('b1')}<h2>Số liệu chi tiết (Đơn vị: MWh)</h2>${tblCenter(['Ngày','Đầu cực','Trạm 110kV','Thương mại','Lũy kế tháng','Lũy kế năm','Từ khi vận hành'],a.slice(-10).reverse().map(r=>[D(r[0]),F(N(r[1])),F(N(r[2])),F(N(r[3])),F(N(r[4])),F(N(r[5])),F(N(r[6]))]))}`},()=>{initSL();const a=R('SanLuongDien').slice(-30);ch('b1','bar',a.map(r=>DM(r[0])),[{label:'Đầu cực',data:a.map(r=>N(r[1]))},{label:'110kV',data:a.map(r=>N(r[2]))},{label:'Thương mại',data:a.map(r=>N(r[3]))}])}],
-'thuy-van':['Thuỷ văn',['staff','leader'],()=>{const hd=hday();if(!hd.length)return'<p>Chưa có số liệu thuỷ văn hồ chứa.</p>'+spillway()+forecastPanel()+assessment()+reservoirLevelChart();const L=last(hd),dtRows=R('DapTran').slice().sort((x,y)=>{const tx=stampKey(x[0]),ty=stampKey(y[0]);return tx&&ty?tx.localeCompare(ty):String(x[0]).localeCompare(String(y[0]));}),dtLast=last(dtRows),qTranRaw=dtLast?dtLast[5]:null,qTran=qTranRaw===null||qTranRaw===undefined||String(qTranRaw).trim()===''?null:N(qTranRaw);return`<h2>Tình hình hồ lúc ${TH(L.t)}</h2><div class="card">${dam(L.h,[L.qv,L.qm,qTran,L.qo],L.pc)}</div>`+spillway()+forecastPanel()+assessment()+reservoirLevelChart()+`<h2>Số liệu từ ${TH(hd[0].t)} đến ${TH(L.t)}</h2>${tblCenter(['Thời gian','Mực nước hồ (m)','Q về hồ (m³/s)','Q chạy máy (m³/s)','Q xả tràn (m³/s)','Q ống xả (m³/s)','Dung tích còn trống (triệu m³)','Dung tích toàn bộ (triệu m³)','Dung tích hữu ích (triệu m³)','Tỉ lệ so với MNDBT 410m (%)'],hd.slice().reverse().map(x=>[T(x.t),F(x.h,2),F(x.qv,1),F(x.qm,1),F(x.qt,1),F(x.qo,2),F(x.vt/1e6,2),F(x.vn/1e6,2),F(x.vh/1e6,2),F(x.pc,2)]))}`},async()=>{await Promise.allSettled([loadForecast(),loadDrySeasonEmergency(),loadStoragePermission(),loadDroughtElNino(),loadNoRain10d()]);requestAnimationFrame(()=>{drawReservoirLevelChart();refreshHydrologyAssessment();});}],
+'thuy-van':['Thuỷ văn',['staff','leader'],()=>{const hd=hday();if(!hd.length)return'<p>Chưa có số liệu thuỷ văn hồ chứa.</p>'+spillway()+forecastPanel()+assessment()+reservoirLevelChart();const L=last(hd),dtRows=R('DapTran').slice().sort((x,y)=>{const tx=stampKey(x[0]),ty=stampKey(y[0]);return tx&&ty?tx.localeCompare(ty):String(x[0]).localeCompare(String(y[0]));}),dtLast=last(dtRows),qTranRaw=dtLast?dtLast[5]:null,qTran=qTranRaw===null||qTranRaw===undefined||String(qTranRaw).trim()===''?null:N(qTranRaw);return`<h2>Tình hình hồ lúc ${TH(L.t)}</h2><div class="card">${dam(L.h,[L.qv,L.qm,qTran,L.qo],L.pc)}</div>`+spillway()+forecastPanel()+assessment()+reservoirLevelChart()+`<h2>Số liệu từ ${TH(hd[0].t)} đến ${TH(L.t)}</h2>${tblCenter(['Thời gian','Mực nước hồ (m)','Q về hồ (m³/s)','Q chạy máy (m³/s)','Q xả tràn (m³/s)','Q ống xả (m³/s)','Dung tích còn trống (triệu m³)','Dung tích toàn bộ (triệu m³)','Dung tích hữu ích (triệu m³)','Tỉ lệ so với MNDBT 410m (%)'],hd.slice().reverse().map(x=>[T(x.t),F(x.h,2),F(x.qv,1),F(x.qm,1),F(x.qt,1),F(x.qo,2),F(x.vt/1e6,2),F(x.vn/1e6,2),F(x.vh/1e6,2),F(x.pc,2)]))}`},async()=>{await Promise.allSettled([loadForecast(),loadDrySeasonEmergency(),loadStoragePermission(),loadDroughtElNino(),loadNoRain10d()]);requestAnimationFrame(()=>{drawReservoirLevelChart();refreshHydrologyAssessment();initAverageHydrology();});}],
 'tb-ngay':['Thủy văn TB ngày',['staff','leader'],()=>{const a=R('ThuyVanNgay'),z=last(a);if(!z)return'<p>Chưa có số liệu.</p>';return`<h2>Thủy văn trung bình ngày: ${D(z[0])}</h2><div class="grid">${card('Q về TB ngày',F(N(z[2]),1),'m³/s')}${card('Q chạy máy TB ngày',F(N(z[3]),1),'m³/s')}${card('Q xả tràn TB ngày',F(N(z[5]),1),'m³/s')}${card('Mực nước cuối ngày',F(N(z[1]),2),'m')}</div><h2>Thông số thủy văn 10 ngày gần nhất</h2>${tblCenter(['Ngày','Q về TB (m³/s)','Q chạy máy TB (m³/s)','Q xả tràn TB (m³/s)','Mực nước cuối ngày (m)'],a.slice(-10).reverse().map(r=>[D(r[0]),F(N(r[2]),1),F(N(r[3]),1),F(N(r[5]),1),F(N(r[1]),2)]))}`},()=>{}],
 'qc':['Sản lượng hợp đồng',['leader'],()=>{const a=R('SanLuongDienHopDong');return srch('Tra cứu theo ngày','qd','qb')+`<div class="grid" id="qk"></div><h2>Bảng số liệu chi tiết sản lượng điện hợp đồng (Đơn vị: MWh)</h2>${tblCenter(['Ngày','Tổng ngày',...Array.from({length:48},(_,i)=>'Chu kỳ '+(i+1))],a.map(r=>[D(r[0]),F(N(r[1])),...r.slice(2,50).map(x=>x===''?'–':F(N(x)))]))}<h2>Qc theo ngày trong tháng (Đơn vị: MWh)</h2>${cv('e2')}`},()=>{const a=R('SanLuongDienHopDong'),td=ymd(new Date());$('#qd').value=SR.qc?SR.qc.body.date:(a.some(r=>r[0].slice(0,10)==td)?td:a.length?a[0][0].slice(0,10):td);$('#qb').onclick=()=>run('qc',{act:'qc',date:$('#qd').value},'qk',rQc);if(SR.qc)rQc(SR.qc.j,SR.qc.body);else{const d=$('#qd').value,r=a.find(x=>x[0].slice(0,10)==d);rQc({day:r?r[1]:null,month:a.length?sum(a.map(x=>N(x[1]))):null},{date:d})}if(a.length)ch('e2','bar',a.map(r=>r[0].slice(8,10)),[{label:'Qc ngày',data:a.map(r=>N(r[1]))}])}],
 'thi-truong':['Thị trường điện',['leader'],()=>{const a=MK();if(!a.length)return'<p>Chưa có số liệu.</p>';const d=last(a)[0].slice(0,10),b=a.filter(r=>r[0].slice(0,10)==d),z=last(b),nm=['Miền Bắc','Miền Trung','Miền Nam','Hệ thống'];return`<div class="grid">${nm.map((n,i)=>card('Giá biên '+n,F(N(z[i+1]),1),'đ/kWh','<div class="sub">lúc '+z[0].slice(11,16)+'</div>')).join('')}</div><h2>Giá biên ngày ${D(d)} (Đơn vị: đ/kWh)</h2>${cv('f1')}<h2>Bảng số liệu giá biên</h2>${tblCenter(['Thời điểm',...nm.map(n=>n+' (đ/kWh)')],b.slice().reverse().map(r=>[T(r[0]),...[1,2,3,4].map(i=>F(N(r[i]),1))]))}`},()=>{const a=MK();if(!a.length)return;const d=last(a)[0].slice(0,10),b=a.filter(r=>r[0].slice(0,10)==d);ch('f1','line',b.map(r=>r[0].slice(11,16)),['Miền Bắc','Miền Trung','Miền Nam','Hệ thống'].map((n,i)=>({label:n,data:b.map(r=>N(r[i+1]))})),b.length<4?3:0)}],
