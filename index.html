@@ -914,8 +914,8 @@ function assessment(){
           </label>
           <label>Chọn tần suất:
             <select id="hv-avg-frequency" onchange="changeAverageFrequency()">
-              <option value="6">6h/lần</option>
               <option value="3">3h/lần</option>
+              <option value="6">6h/lần</option>
             </select>
           </label>
         </div>
@@ -2284,5 +2284,50 @@ async function saveHvDownstreamManual(){
   }
 }
 </script>
+
+
+<style>
+  .dashboard-footer {
+    width: min(100% - 32px, 1500px);
+    margin: 28px auto 16px;
+    padding: 18px 16px;
+    border: 1px solid var(--bd, #dbe2ea);
+    border-radius: 14px;
+    background: #173653;
+    color: #fff;
+    text-align: center;
+    line-height: 1.65;
+    box-shadow: 0 4px 14px rgba(20, 40, 60, .08);
+  }
+  .dashboard-footer .footer-title {
+    font-weight: 800;
+    letter-spacing: .35px;
+    font-size: 15px;
+  }
+  .dashboard-footer > div:not(.footer-title) {
+    font-size: 13px;
+    color: #e4edf5;
+  }
+  @media (max-width: 600px) {
+    .dashboard-footer { width: calc(100% - 20px); margin: 20px auto 12px; padding: 15px 10px; }
+    .dashboard-footer .footer-title { font-size: 13px; }
+    .dashboard-footer > div:not(.footer-title) { font-size: 11px; }
+  }
+</style>
+
+<footer class="dashboard-footer">
+  <div class="footer-title">
+    CÔNG TY CỔ PHẦN THỦY ĐIỆN ĐAKĐRINH
+  </div>
+  <div>
+    PHÂN XƯỞNG VẬN HÀNH - SỬA CHỮA
+  </div>
+  <div>
+    Hệ thống Dashboard – Báo cáo sản xuất và vận hành
+  </div>
+  <div>
+    © 2026 Công ty Cổ phần Thủy điện Đakđrinh
+  </div>
+</footer>
 
 </body></html>
