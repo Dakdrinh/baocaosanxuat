@@ -747,7 +747,9 @@ function assessment(){
   .hv-average-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 14px;align-items:start;margin:8px 0 12px}
   .hv-average-controls label{display:flex;flex-direction:column;justify-content:flex-start;gap:5px;font-size:13px;line-height:1.35;color:var(--mu);min-width:0;width:100%;margin:0}
   .hv-average-controls input,.hv-average-controls select{display:block;width:100%;height:44px;min-height:44px;min-width:0;margin:0;padding:7px 10px;border:1px solid var(--bd);border-radius:7px;background:var(--cd);color:var(--tx);font:inherit;line-height:1.25;box-sizing:border-box}
-  .hv-average-controls input[type="date"]{-webkit-appearance:none;appearance:none}
+  .hv-average-controls input[type="date"]{-webkit-appearance:none;appearance:none;display:flex;align-items:center;text-align:left;padding-top:0;padding-bottom:0}
+  .hv-average-controls input[type="date"]::-webkit-date-and-time-value{text-align:left;margin:0;min-height:1.25em}
+  .hv-average-controls input[type="date"]::-webkit-datetime-edit{padding:0}
   @media(max-width:600px){.hv-average-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}}
   @media(max-width:360px){.hv-average-controls{grid-template-columns:minmax(0,1fr)}}
   .hv-average-heading{text-align:center;font-weight:750;color:var(--ac);padding:8px 0 12px;border-bottom:1px solid var(--bd);margin-bottom:8px}
@@ -907,7 +909,7 @@ function assessment(){
                       ? `<div class="hv-calc">Đủ dữ liệu nhưng điều kiện hiện tại không thuộc chế độ nào trong 7 chế độ.</div>
                        <div class="hv-warnbox">Số liệu thủy văn hiện tại: H hồ ${f(v.h,2)} m (mực nước cao nhất theo thời kỳ ${floodMaxLevel!==null?f(floodMaxLevel,1)+' m':'–'}), Q về hồ ${f(v.qIn,1)} m³/s, ${rainForecastActive?'có':'không có'} dự báo mưa lớn, hạ du ${preferredDownstreamStation?preferredDownstreamStation.name+' '+f(preferredDownstreamStation.value,2)+' m':'chưa có dữ liệu'}. Các điều kiện này không khớp chế độ nào<br>Trưởng ca căn cứ quy trình vận hành được duyệt.</div>`
                       : `<div class="hv-calc">Chưa đủ cơ sở để xác định chế độ vận hành mùa lũ.</div>
-                       <div class="hv-warnbox">Cần dữ liệu thủy văn khớp thời điểm, mực nước hồ, các lưu lượng Q, ít nhất một mực nước hạ du hợp lệ và trạng thái đã xác nhận của cảnh báo mưa lớn तथा cảnh báo hạn hán/thiếu nước – El Niño để loại trừ đầy đủ các chế độ 1–6 (gồm cả trạng thái cho phép tích nước). Không tự động kết luận chế độ bình thường khi thiếu dữ liệu.</div>`}`}` }
+                       <div class="hv-warnbox">Cần dữ liệu thủy văn khớp thời điểm, mực nước hồ, các lưu lượng Q, ít nhất một mực nước hạ du hợp lệ và trạng thái đã xác nhận của cảnh báo mưa lớn và cảnh báo hạn hán/thiếu nước – El Niño để loại trừ đầy đủ các chế độ 1–6 (gồm cả trạng thái cho phép tích nước). Không tự động kết luận chế độ bình thường khi thiếu dữ liệu.</div>`}`}` }
       </section>
       <section class="hv-card hv-average">
         <h3>THỦY VĂN TRUNG BÌNH</h3>
